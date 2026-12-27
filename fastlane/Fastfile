@@ -1,0 +1,98 @@
+# TestFlight uploads for Ample, a personal fork of Amperfy.
+#
+#   fastlane ios build   signed IPA only, nothing uploaded
+#   fastlane ios beta    build and upload to TestFlight (internal testing)
+#
+# Needs the App Store Connect API key settings in fastlane/.env (gitignored;
+# see .env.example). The key file stays where it is, outside the repo.
+
+require "shellwords"
+require "tmpdir"
+
+default_platform(:ios)
+
+REPO_ROOT = File.expand_path("..", __dir__)
+APP_ID = "com.sevenstarsoftware.ample"
+TEAM_ID = "UY4JPXJYBN"
+
+# Homebrew's rsync 3.x first on PATH breaks Xcode's IPA export ("Copy failed"),
+# so put the system one first while exporting.
+def with_system_rsync
+  Dir.mktmpdir("ample-rsync") do |dir|
+    File.symlink("/usr/bin/rsync", File.join(dir, "rsync"))
+    old_path = ENV["PATH"]
+    begin
+      ENV["PATH"] = "#{dir}:#{old_path}"
+      yield
+    ensure
+      ENV["PATH"] = old_path
+    end
+  end
+end
+
+def key_settings
+  tracked = Dir.chdir(REPO_ROOT) { `git ls-files -- fastlane/.env '*.p8'`.split("\n") }
+  UI.user_error!("These secret files are tracked by git: #{tracked.join(', ')}") unless tracked.empty?
+  id, issuer, path = %w[ID ISSUER_ID FILEPATH].map do |n|
+    v = ENV["APP_STORE_CONNECT_API_KEY_#{n}"].to_s.strip
+    UI.user_error!("APP_STORE_CONNECT_API_KEY_#{n} is not set (see fastlane/.env.example).") if v.empty?
+    v
+  end
+  path = File.expand_path(path, REPO_ROOT)
+  UI.user_error!("The App Store Connect key file doesn't exist.") unless File.file?(path)
+  { id: id, issuer: issuer, path: path }
+end
+
+# xcodebuild directly rather than gym: gym resolves packages without
+# -packageAuthorizationProvider, which can hang on a keychain prompt.
+def build_ipa(key, build_number)
+  out = File.join(REPO_ROOT, "build")
+  archive = File.join(out, "Ample.xcarchive")
+  options = File.join(out, "ExportOptions.plist")
+  FileUtils.rm_rf([archive, File.join(out, "ipa")])
+  FileUtils.mkdir_p(out)
+  File.write(options, <<~PLIST)
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+    <plist version="1.0"><dict>
+      <key>method</key><string>app-store-connect</string>
+      <key>signingStyle</key><string>automatic</string>
+      <key>teamID</key><string>#{TEAM_ID}</string>
+      <key>manageAppVersionAndBuildNumber</key><false/>
+    </dict></plist>
+  PLIST
+  auth = ["-allowProvisioningUpdates", "-authenticationKeyPath", key[:path],
+          "-authenticationKeyID", key[:id], "-authenticationKeyIssuerID", key[:issuer]]
+  run = lambda do |name, args|
+    log = File.join(out, "#{name}.log")
+    UI.message("#{name}: log in #{log}")
+    ok = system("xcodebuild", *args, *auth, out: log, err: [:child, :out])
+    UI.user_error!("#{name} failed:\n#{File.readlines(log).grep(/error:|FAILED/).uniq.last(20).join}") unless ok
+  end
+  run.call("archive", ["archive", "-project", File.join(REPO_ROOT, "Amperfy.xcodeproj"), "-scheme", "Amperfy",
+                       "-configuration", "Release", "-destination", "generic/platform=iOS",
+                       "-archivePath", archive, "-derivedDataPath", File.join(out, "DerivedData"),
+                       "-packageAuthorizationProvider", "netrc", "CURRENT_PROJECT_VERSION=#{build_number}"])
+  with_system_rsync do
+    run.call("export", ["-exportArchive", "-archivePath", archive, "-exportOptionsPlist", options,
+                        "-exportPath", File.join(out, "ipa")])
+  end
+  Dir[File.join(out, "ipa", "*.ipa")].first || UI.user_error!("No IPA was exported.")
+end
+
+platform :ios do
+  desc "Build a signed IPA without uploading it"
+  lane :build do
+    UI.success("Built #{build_ipa(key_settings, 1)}")
+  end
+
+  desc "Build and upload to TestFlight (internal testing)"
+  lane :beta do
+    key = key_settings
+    api_key = app_store_connect_api_key(key_id: key[:id], issuer_id: key[:issuer], key_filepath: key[:path], in_house: false)
+    number = latest_testflight_build_number(api_key: api_key, app_identifier: APP_ID, initial_build_number: 0) + 1
+    ipa = build_ipa(key, number)
+    upload_to_testflight(api_key: api_key, ipa: ipa, skip_waiting_for_build_processing: true)
+    UI.success("Uploaded build #{number} to TestFlight.")
+  end
+end

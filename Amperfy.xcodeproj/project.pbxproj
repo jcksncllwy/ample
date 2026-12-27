@@ -3100,7 +3100,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = U3R6D65S8W;
+				DEVELOPMENT_TEAM = UY4JPXJYBN;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -3168,7 +3168,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = U3R6D65S8W;
+				DEVELOPMENT_TEAM = UY4JPXJYBN;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -3196,8 +3196,8 @@
 		5083860D21C5965E00C4BB32 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]" = "AmperfyGreen AmperfyOrange AmperfyPurple AmperfyRed AmperfyYellow AmperfyMusicBlue AmperfyMusicGreen AmperfyMusicOrange AmperfyMusicPurple AmperfyMusicRed AmperfyMusicYellow AmperfyPink AmperfyMusicPink AmperfyMusicSingle AmperfyMusicSingleGradient AmperfyTeal AmperfyMusicTeal";
-				ASSETCATALOG_COMPILER_APPICON_NAME = AmperfyAppIcon;
+				"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]" = "AmperfyGreen AmperfyAppIcon AmperfyPurple AmperfyRed AmperfyYellow AmperfyMusicBlue AmperfyMusicGreen AmperfyMusicOrange AmperfyMusicPurple AmperfyMusicRed AmperfyMusicYellow AmperfyPink AmperfyMusicPink AmperfyMusicSingle AmperfyMusicSingleGradient AmperfyTeal AmperfyMusicTeal";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AmperfyOrange;
 				CODE_SIGN_ENTITLEMENTS = Amperfy/Amperfy.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -3210,7 +3210,7 @@
 				);
 				MARKETING_VERSION = 2.1.2;
 				"MARKETING_VERSION[sdk=macosx*]" = 2.1.2;
-				PRODUCT_BUNDLE_IDENTIFIER = "de.familie-zimba.amperfy-music";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.sevenstarsoftware.ample";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -3236,8 +3236,8 @@
 		5083860E21C5965E00C4BB32 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]" = "AmperfyGreen AmperfyOrange AmperfyPurple AmperfyRed AmperfyYellow AmperfyMusicBlue AmperfyMusicGreen AmperfyMusicOrange AmperfyMusicPurple AmperfyMusicRed AmperfyMusicYellow AmperfyPink AmperfyMusicPink AmperfyMusicSingle AmperfyMusicSingleGradient AmperfyTeal AmperfyMusicTeal";
-				ASSETCATALOG_COMPILER_APPICON_NAME = AmperfyAppIcon;
+				"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]" = "AmperfyGreen AmperfyAppIcon AmperfyPurple AmperfyRed AmperfyYellow AmperfyMusicBlue AmperfyMusicGreen AmperfyMusicOrange AmperfyMusicPurple AmperfyMusicRed AmperfyMusicYellow AmperfyPink AmperfyMusicPink AmperfyMusicSingle AmperfyMusicSingleGradient AmperfyTeal AmperfyMusicTeal";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AmperfyOrange;
 				CODE_SIGN_ENTITLEMENTS = Amperfy/Amperfy.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -3250,7 +3250,7 @@
 				);
 				MARKETING_VERSION = 2.1.2;
 				"MARKETING_VERSION[sdk=macosx*]" = 2.1.2;
-				PRODUCT_BUNDLE_IDENTIFIER = "de.familie-zimba.amperfy-music";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.sevenstarsoftware.ample";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -3298,7 +3298,7 @@
 				MARKETING_VERSION = 1.0;
 				MODULE_VERIFIER_SUPPORTED_LANGUAGES = "objective-c objective-c++";
 				MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS = "gnu11 gnu++17";
-				PRODUCT_BUNDLE_IDENTIFIER = "de.familie-zimba.amperfy-music.AmperfyKit";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.sevenstarsoftware.ample.AmperfyKit";
 				PRODUCT_NAME = AmperfyKit;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -3349,7 +3349,7 @@
 				MARKETING_VERSION = 1.0;
 				MODULE_VERIFIER_SUPPORTED_LANGUAGES = "objective-c objective-c++";
 				MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS = "gnu11 gnu++17";
-				PRODUCT_BUNDLE_IDENTIFIER = "de.familie-zimba.amperfy-music.AmperfyKit";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.sevenstarsoftware.ample.AmperfyKit";
 				PRODUCT_NAME = AmperfyKit;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -3384,7 +3384,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "de.familie-zimba.AmpertyKitTests";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.sevenstarsoftware.ample.AmperfyKitTests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = YES;
@@ -3416,7 +3416,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "de.familie-zimba.AmpertyKitTests";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.sevenstarsoftware.ample.AmperfyKitTests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = YES;

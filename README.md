@@ -1,3 +1,5 @@
+> **Ample** is Jackson Callaway's personal fork of [Amperfy](https://github.com/BLeeEZ/amperfy) by Maximilian Bauer and contributors, modified since December 2026 and under the same GPLv3 license. It has its own app ID, name, URL scheme (`ample://`) and default icon, and no CarPlay. For the original app, use the links below. To upload a build: `fastlane ios beta`. To pull in Amperfy's changes: `git fetch upstream && git merge upstream/master`.
+
 # ![Logo](.github/Icon-40.png) Amperfy
 
 ## Basics

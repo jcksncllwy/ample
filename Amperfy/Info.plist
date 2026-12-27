@@ -4,10 +4,12 @@
 <dict>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>de.familie-zimba.Amperfy.RefreshTask</string>
+		<string>com.sevenstarsoftware.ample.RefreshTask</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Ample</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -26,10 +28,10 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>de.familie-zimba.Amperfy</string>
+			<string>com.sevenstarsoftware.ample</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>amperfy</string>
+				<string>ample</string>
 			</array>
 		</dict>
 	</array>
@@ -39,9 +41,9 @@
 	<array>
 		<dict>
 			<key>INAlternativeAppName</key>
-			<string>Amperfy Music</string>
+			<string>Ample</string>
 			<key>INAlternativeAppNamePronunciationHint</key>
-			<string>amperfy music</string>
+			<string>ample</string>
 		</dict>
 	</array>
 	<key>INIntentsSupported</key>
@@ -73,7 +75,7 @@
 		<string>_amperfy-lnp._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Amperfy needs access to your local network to connect to a music server running at home.</string>
+	<string>Ample needs access to your local network to connect to a music server running at home.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>INPlayMediaIntent</string>
