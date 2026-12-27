@@ -66,9 +66,7 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
     tableView.reloadOnTextSizeChange { PlayableTableCell.rowHeight }
 
     let playShuffleInfoConfig = PlayShuffleInfoConfiguration(
-      infoCB: {
-        "\(self.fetchedResultsController.fetchedObjects?.count ?? 0) Song\((self.fetchedResultsController.fetchedObjects?.count ?? 0) == 1 ? "" : "s")"
-      },
+      infoCB: { self.songCountText },
       playContextCb: handleHeaderPlay,
       player: appDelegate.player,
       isInfoAlwaysHidden: false,
@@ -95,7 +93,11 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
       let playContext = self.convertIndexPathToPlayContext(songIndexPath: indexPath)
       completionHandler(SwipeActionContext(containable: song, playContext: playContext))
     }
+    registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (self: Self, _) in
+      self.refreshSongCount()
+    }
     resultUpdateHandler?.changesDidEnd = {
+      self.refreshSongCount()
       self.updateContentUnavailable()
     }
     appDelegate.notificationHandler.register(
@@ -104,6 +106,17 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
       name: .librarySongsSynced,
       object: nil
     )
+  }
+
+  private var songCountText: String {
+    let count = fetchedResultsController.fetchedObjects?.count ?? 0
+    return "\(count.formatted()) Song\(count == 1 ? "" : "s")"
+  }
+
+  /// The header has no room for the count in compact width, so it goes below the title there.
+  private func refreshSongCount() {
+    detailHeaderView?.refresh()
+    navigationItem.subtitle = traitCollection.horizontalSizeClass == .compact ? songCountText : nil
   }
 
   @objc
@@ -180,7 +193,7 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
 
     tableView.reloadData()
     updateRightBarButtonItems()
-    detailHeaderView?.refresh()
+    refreshSongCount()
   }
 
   override func viewWillAppear(_ animated: Bool) {
@@ -193,7 +206,7 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
     extendSafeAreaToAccountForMiniPlayer()
     updateRightBarButtonItems()
     updateFromRemote()
-    detailHeaderView?.refresh()
+    refreshSongCount()
   }
 
   func updateRightBarButtonItems() {
@@ -222,7 +235,7 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
         } catch {
           self.appDelegate.eventLogger.report(topic: "Favorite Songs Sync", error: error)
         }
-        self.detailHeaderView?.refresh()
+        self.refreshSongCount()
         self.updateSearchResults(for: self.searchController)
       }
     }
@@ -336,7 +349,7 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
       fetchedResultsController.showAllResults()
     }
     tableView.reloadData()
-    detailHeaderView?.refresh()
+    refreshSongCount()
     updateContentUnavailable()
   }
 
@@ -528,7 +541,7 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
       } catch {
         self.appDelegate.eventLogger.report(topic: "Songs Newest Elements Sync", error: error)
       }
-      detailHeaderView?.refresh()
+      refreshSongCount()
       self.updateSearchResults(for: self.searchController)
       self.refreshControl?.endRefreshing()
     }
