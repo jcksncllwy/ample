@@ -330,6 +330,8 @@ class BackendAudioPlayer: NSObject {
     isErrorOccurred = true
     elapsedTimeBeforeErrorOccurred = elapsedTime
     pause()
+    // report the stop while the failed player still knows its position
+    responder?.didElapsedTimeChange()
     nextPreloadedPlayable = nil
     nextPreloadedUrl = ""
     isPreviousPlaylableFinshed = true
@@ -389,6 +391,8 @@ class BackendAudioPlayer: NSObject {
               player?.getState() == .playing || player?.getState() == .paused {
       seekTimeWhenStarted = nil
       player?.seek(to: toSecond)
+      // the timer doesn't report the new position while paused
+      responder?.didElapsedTimeChange()
     } else {
       seekTimeWhenStarted = toSecond
     }
@@ -437,6 +441,7 @@ class BackendAudioPlayer: NSObject {
         // seeking in the player only works within the original stream
         if streamTimeOffset == 0 {
           player?.seek(to: second)
+          responder?.didElapsedTimeChange()
         }
         return
       }
@@ -968,6 +973,8 @@ extension BackendAudioPlayer: AudioStreaming.AudioPlayerDelegate {
           player?.seek(to: seekTimeWhenStarted)
         }
       }
+      // a stream restarted by a seek starts at the new position, also while paused
+      responder?.didElapsedTimeChange()
 
       // Playback is running again and every reader of `shouldPlaybackStart` has
       // had its turn, so it is safe to leave the error state here.

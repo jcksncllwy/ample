@@ -23,6 +23,7 @@
 @preconcurrency @testable import AudioStreaming
 import AVFoundation
 import CoreData
+import MediaPlayer
 import UIKit
 import XCTest
 
@@ -245,6 +246,7 @@ final class MOCK_BackendApi: BackendApi {
   let clientApiVersion: String = ""
   let serverApiVersion: String = ""
   let httpHeaders: [String: String] = [:]
+  nonisolated(unsafe) var isTimeOffsetSupported = false
   func provideCredentials(credentials: LoginCredentials) {}
   func isAuthenticationValid(credentials: LoginCredentials) async throws {
     throw BackendError.notSupported
@@ -270,7 +272,10 @@ final class MOCK_BackendApi: BackendApi {
     formatPreference: StreamingFormatPreference,
     timeOffset: Int
   ) async throws
-    -> URL { throw BackendError.notSupported }
+    -> URL {
+    guard isTimeOffsetSupported else { throw BackendError.notSupported }
+    return URL(string: Helper.testURL.absoluteString + "?timeOffset=\(timeOffset)")!
+  }
 
   func generateUrl(forArtwork artwork: Artwork) async throws -> URL { Helper.testURL }
   func checkForErrorResponse(response: APIDataResponse) -> ResponseError? { nil }
@@ -3197,5 +3202,108 @@ class MusicPlayerTest: XCTestCase {
     XCTAssertFalse(backendPlayer.isErrorOccurred)
     XCTAssertTrue(testPlayer.isPlaying)
     XCTAssertTrue(mockAudioStreamingPlayer.isPlaying)
+  }
+
+  // MARK: - Now playing info (lock screen)
+
+  private func createNowPlayingInfoCenterHandler() -> NowPlayingInfoCenterHandler {
+    let handler = NowPlayingInfoCenterHandler(
+      musicPlayer: testMusicPlayer,
+      backendAudioPlayer: backendPlayer,
+      nowPlayingInfoCenter: MPNowPlayingInfoCenter.default(),
+      storage: storage,
+      notificationHandler: EventNotificationHandler(),
+      getArtworkDownloaderCB: { _ in self.songDownloader },
+      getPlayableDownloaderCB: { _ in self.songDownloader }
+    )
+    testPlayer.addNotifier(notifier: handler)
+    addTeardownBlock { @MainActor in
+      MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+    return handler
+  }
+
+  private func checkNowPlayingInfo(
+    elapsedTime: Double,
+    rate: Double,
+    file: StaticString = #filePath,
+    line: UInt = #line
+  ) {
+    let info = MPNowPlayingInfoCenter.default().nowPlayingInfo
+    XCTAssertEqual(
+      info?[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double, elapsedTime,
+      "elapsed time", file: file, line: line
+    )
+    XCTAssertEqual(
+      info?[MPNowPlayingInfoPropertyPlaybackRate] as? Double, rate,
+      "rate", file: file, line: line
+    )
+  }
+
+  func testNowPlayingInfo_PauseAndResume_RateIsZeroOnlyWhilePaused() async {
+    let handler = createNowPlayingInfoCenterHandler()
+    testPlayer.setPlaybackRate(.oneDot5)
+    await playCachedAndWaitForPlayerStart(songCached)
+    checkNowPlayingInfo(elapsedTime: 0, rate: 1.5)
+    mockAudioStreamingPlayer.mockElapsedTime = 20
+    testPlayer.pause()
+    checkNowPlayingInfo(elapsedTime: 20, rate: 0)
+    testPlayer.play()
+    checkNowPlayingInfo(elapsedTime: 20, rate: 1.5)
+    withExtendedLifetime(handler) {}
+  }
+
+  func testNowPlayingInfo_SeekWhilePaused_NewPositionIsPublished() async {
+    let handler = createNowPlayingInfoCenterHandler()
+    await playCachedAndWaitForPlayerStart(songCached)
+    testPlayer.pause()
+    testPlayer.seek(toSecond: 42)
+    checkNowPlayingInfo(elapsedTime: 42, rate: 0)
+    withExtendedLifetime(handler) {}
+  }
+
+  /// The mocked player knows no duration, like for a transcoded stream without Content-Length
+  func testNowPlayingInfo_SeekTranscodedStreamWhilePaused_NewPositionIsPublished() async {
+    let handler = createNowPlayingInfoCenterHandler()
+    songToDownload.remoteDuration = 60
+    backendPlayer.setStreamingTranscodings(to: StreamingTranscodings(wifi: .mp3, cellular: .mp3))
+    for isTimeOffsetSupported in [false, true] {
+      backendApi.isTimeOffsetSupported = isTimeOffsetSupported
+      await playCachedAndWaitForPlayerStart(songToDownload)
+      mockAudioStreamingPlayer.mockElapsedTime = 5
+      testPlayer.pause()
+      testPlayer.seek(toSecond: 42)
+      try? await Task.sleep(for: .milliseconds(200))
+      XCTAssertFalse(testPlayer.isPlaying)
+      checkNowPlayingInfo(elapsedTime: 42, rate: 0)
+      XCTAssertEqual(
+        MPNowPlayingInfoCenter.default()
+          .nowPlayingInfo?[MPMediaItemPropertyPlaybackDuration] as? Double, 60
+      )
+      testPlayer.stop()
+    }
+    withExtendedLifetime(handler) {}
+  }
+
+  func testNowPlayingInfo_PlayerError_StopsAtLastPosition() async {
+    let handler = createNowPlayingInfoCenterHandler()
+    await playCachedAndWaitForPlayerStart(songCached)
+    mockAudioStreamingPlayer.mockElapsedTime = 33
+    await reportPlayerErrors(count: 1)
+    checkNowPlayingInfo(elapsedTime: 33, rate: 0)
+    withExtendedLifetime(handler) {}
+  }
+
+  func testNowPlayingInfo_StartOnlyOnPlay_RateIsZeroAfterSongEnd() async {
+    preserveStoredUserSettings()
+    let handler = createNowPlayingInfoCenterHandler()
+    await playCachedAndWaitForPlayerStart(songCached)
+    storage.settings.user.isPlaybackStartOnlyOnPlay = true
+    checkNowPlayingInfo(elapsedTime: 0, rate: 1)
+    mockAudioStreamingPlayer.finishPlaying()
+    try? await Task.sleep(for: .milliseconds(200))
+    XCTAssertFalse(testPlayer.isPlaying)
+    checkNowPlayingInfo(elapsedTime: 0, rate: 0)
+    withExtendedLifetime(handler) {}
   }
 }

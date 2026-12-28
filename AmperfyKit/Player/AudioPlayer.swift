@@ -147,6 +147,8 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       replayCurrentItem()
     } else if !settings.user.isPlaybackStartOnlyOnPlay {
       playNext()
+    } else {
+      notifyElapsedTimeChanged()
     }
   }
 

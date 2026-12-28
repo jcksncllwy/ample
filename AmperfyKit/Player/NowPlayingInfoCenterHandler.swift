@@ -104,9 +104,9 @@ public class NowPlayingInfoCenterHandler {
       MPNowPlayingInfoPropertyIsLiveStream: playable.isRadio,
 
       MPNowPlayingInfoPropertyDefaultPlaybackRate: NSNumber(value: 1.0),
+      // iOS advances the elapsed time by this rate on its own, so it must be 0 while not playing
       MPNowPlayingInfoPropertyPlaybackRate: NSNumber(
-        value: backendAudioPlayer.playbackRate
-          .asDouble
+        value: backendAudioPlayer.isPlaying ? backendAudioPlayer.playbackRate.asDouble : 0.0
       ),
 
       MPMediaItemPropertyArtwork: MPMediaItemArtwork(
