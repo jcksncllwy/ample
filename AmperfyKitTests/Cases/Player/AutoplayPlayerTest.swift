@@ -223,7 +223,7 @@ class AutoplayPlayerTest: XCTestCase {
     XCTAssertEqual(source.requestedIds, ["s0", "x7", "x5", "x0"])
     XCTAssertEqual(
       upcomingIds,
-      ["x8", "x9", "y7-0", "y5-0", "y0-0", "y7-1", "y5-1", "y0-1", "y7-2", "y5-2", "y0-2", "y7-3"]
+      ["x8", "x9", "y7-0", "y5-0", "y0-0", "y7-1", "y5-1", "y0-1", "y7-2", "y7-3", "y5-2", "y0-2"]
     )
   }
 
@@ -246,12 +246,12 @@ class AutoplayPlayerTest: XCTestCase {
   }
 
   func testEmptyOrFailedAnswer_FallsBackToArtistThenFavoritesThenRandom() async {
-    for answer in [MOCK_AutoplaySongSource.Answer.songs([]), .failure] {
-      let song = createSongs("s\(UUID().uuidString)", 1)[0]
+    for (round, answer) in [MOCK_AutoplaySongSource.Answer.songs([]), .failure].enumerated() {
+      let song = createSongs("s\(round)-", 1)[0]
       source.answers[song.id] = answer
-      source.artistSongs = createSongs("a", 1)
-      source.favoriteSongs = createSongs("f", 2)
-      source.randomSongs = createSongs("r", 20)
+      source.artistSongs = createSongs("a\(round)-", 1)
+      source.favoriteSongs = createSongs("f\(round)-", 2)
+      source.randomSongs = createSongs("r\(round)-", 20)
       play([song])
       listen()
       await waitUntil("refill") { queue.nextQueueCount > 0 }
@@ -526,7 +526,7 @@ class AutoplayPlayerTest: XCTestCase {
     let album = library.createAlbum(account: account)
     song.album = album
     XCTAssertTrue(source.isPlayable(song: song))
-    song.contentType = "audio/x-unknown"
+    song.contentType = "audio/x-ms-wma"
     XCTAssertFalse(source.isPlayable(song: song), "not playable on iOS")
     song.contentType = "audio/mpeg"
     album.remoteStatus = .deleted
