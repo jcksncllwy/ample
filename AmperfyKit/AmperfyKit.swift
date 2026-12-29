@@ -161,13 +161,18 @@ public class AmperKit {
     playerAudioSessionHandler!.eventLogger = eventLogger
     playerAudioSessionHandler!.configureObserverForAudioSessionInterruption()
     backendAudioPlayer.triggerReinsertPlayableCB = curPlayer.play
-    curPlayer.autoplayCB = { [weak self] song in
-      guard let self, let accountInfo = song.account?.info else { return [] }
-      return try await getMeta(accountInfo).librarySyncer.requestSimilarSongs(
-        song: song,
-        count: 99
-      )
-    }
+    let networkMonitor = networkMonitor
+    curPlayer.autoplayFiller = AutoplayQueueFiller(source: LibraryAutoplaySongSource(
+      library: storage.main.library,
+      networkMonitor: networkMonitor,
+      getLibrarySyncerCB: { accountInfo in
+        self.getMeta(accountInfo).librarySyncer
+      },
+      isTranscodingActiveCB: { [weak backendAudioPlayer] in
+        backendAudioPlayer?.streamingTranscodings
+          .isTranscodingActive(networkMonitor: networkMonitor) ?? false
+      }
+    ))
     backendAudioPlayer.updateEqualizerEnabled(isEnabled: storage.settings.user.isEqualizerEnabled)
     backendAudioPlayer
       .updateEqualizerSetting(eqSetting: storage.settings.user.activeEqualizerSetting)

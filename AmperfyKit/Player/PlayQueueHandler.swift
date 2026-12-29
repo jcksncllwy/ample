@@ -205,6 +205,15 @@ public class PlayQueueHandler {
     playerQueues.appendContextQueue(playables: playables)
   }
 
+  /// Appends while the current context is still playing, so its name is kept
+  func appendAutoplaySongs(_ songs: [Song]) {
+    // a playing user queue item comes before all songs of an empty context
+    if isUserQueuePlaying, playerQueues.contextQueue.songCount == 0 {
+      setCurrentIndex(-1)
+    }
+    playerQueues.appendContextQueue(playables: songs)
+  }
+
   func insertUserQueue(playables: [AbstractPlayable]) {
     playerQueues.insertUserQueue(playables: playables)
     if playerQueues.contextQueue.songCount == 0 {

@@ -1750,6 +1750,16 @@ public class LibraryStorage: PlayableFileCachable {
     return songs ?? [Song]()
   }
 
+  func getSongs(for account: Account, playedSince date: Date) -> [Song] {
+    let fetchRequest: NSFetchRequest<SongMO> = SongMO.fetchRequest()
+    fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+      getFetchPredicate(forAccount: account),
+      NSPredicate(format: "%K >= %@", #keyPath(SongMO.lastPlayedDate), date as NSDate),
+    ])
+    let foundSongs = try? context.fetch(fetchRequest)
+    return foundSongs?.map { Song(managedObject: $0) } ?? []
+  }
+
   public func getSongsForCompleteLibraryDownload(for account: Account) -> [Song] {
     let fetchRequest = SongMO.identifierSortedFetchRequest
     fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [

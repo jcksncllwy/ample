@@ -20,6 +20,7 @@
 //
 
 import AVFoundation
+import CoreData
 import Foundation
 import MediaPlayer
 import os.log
@@ -58,7 +59,27 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   /// playable it was captured for and is used at most once, so it can't leak into a
   /// different item if the recovery fails or the user plays something else.
   private var errorResumePoint: (playable: AbstractPlayable, time: Double)?
-  var autoplayCB: (@MainActor (Song) async throws -> [Song])?
+
+  /// The user or the end of a song asked for the next song, but autoplay has still to find it
+  private enum AutoplayWait {
+    case no
+    case nextSong
+    /// paused at the end of the last song: resuming continues with the next song
+    case paused
+  }
+
+  var autoplayFiller: AutoplayQueueFiller?
+  private var autoplayWait = AutoplayWait.no {
+    didSet { updateAutoplayBackgroundActivity() }
+  }
+
+  private var autoplayRefillTask: Task<(), Never>?
+  private var autoplayActivityEnd: DispatchSemaphore?
+  /// Songs in the queue that were added by autoplay
+  private var autoplayQueuedIds = Set<NSManagedObjectID>()
+  private var isAutoplayRefillTried = false
+  private var listeningTracker = AutoplayListeningTracker()
+  private var trackedSong: Song?
 
   private var playerStatus: PlayerStatusPersistent
   private var queueHandler: PlayQueueHandler
@@ -117,6 +138,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       isShuffle: playerStatus.isShuffle
     )
     playable.countPlayed()
+    prepareAutoplay(for: playable)
     backendAudioPlayer.requestToPlay(
       playable: playable,
       playbackRate: playerStatus.playbackRate,
@@ -133,6 +155,9 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
 
   // BackendAudioPlayerNotifiable
   func didItemFinishedPlaying() {
+    if let trackedSong, trackedSong == currentlyPlaying, listeningTracker.finish() {
+      autoplayFiller?.markAsListened(trackedSong)
+    }
     if isShouldPauseAfterFinishedPlaying {
       isShouldPauseAfterFinishedPlaying = false
       pause()
@@ -154,7 +179,10 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
 
   func play() {
     if !backendAudioPlayer.canBeContinued {
-      if let currentPlayable = currentlyPlaying {
+      if autoplayWait == .paused {
+        autoplayWait = .no
+        playNext()
+      } else if autoplayWait == .no, let currentPlayable = currentlyPlaying {
         insertIntoPlayer(playable: currentPlayable)
       }
     } else {
@@ -165,6 +193,9 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
 
   public func play(context: PlayContext) {
     guard let activePlayable = context.getActivePlayable() else { return }
+    cancelAutoplay()
+    trackedSong = nil
+    autoplayQueuedIds.removeAll()
     let topUserQueueItem = queueHandler.getUserQueueItem(at: 0)
     let wasUserQueuePlaying = queueHandler.isUserQueuePlaying
     queueHandler.clearActiveQueue()
@@ -214,25 +245,142 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
 
   // BackendAudioPlayerNotifiable
   func playNext() {
+    removeAutoplaySongsIfDisabled()
     if let nextPlayerIndex = nextPlayerIndex {
       play(playerIndex: nextPlayerIndex)
     } else if settings.user.isAutoplayEnabled,
-              let song = currentlyPlaying?.asSong,
-              let cb = autoplayCB,
+              currentlyPlaying?.isSong ?? false,
+              let autoplayFiller,
               !backendAudioPlayer.isOfflineMode {
-      Task { @MainActor [weak self] in
-        guard let self else { return }
-        do {
-          let similarSongs = try await cb(song)
-          guard !similarSongs.isEmpty else { stop(); return }
-          queueHandler.appendContextQueue(playables: similarSongs)
-          play(playerIndex: PlayerIndex(queueType: .next, index: 0))
-        } catch {
-          stop()
+      autoplayWait = .nextSong
+      refillQueueByAutoplay()
+      autoplayFiller.hurry()
+    } else {
+      stop()
+    }
+  }
+
+  // MARK: - Autoplay
+
+  private func prepareAutoplay(for playable: AbstractPlayable) {
+    autoplayWait = .no
+    if autoplayQueuedIds.contains(playable.objectID), !queueHandler.contextName.isEmpty {
+      queueHandler.setContextName("")
+      notifyPlaylistUpdated()
+    }
+    // the same song again: resumed after an error or repeated
+    guard trackedSong == nil || trackedSong != playable else { return }
+    if let trackedSong, !listeningTracker.isListened {
+      autoplayFiller?.markAsSkipped(trackedSong)
+    }
+    trackedSong = playable.asSong
+    listeningTracker = AutoplayListeningTracker()
+    isAutoplayRefillTried = false
+  }
+
+  private func cancelAutoplay() {
+    autoplayWait = .no
+    autoplayRefillTask?.cancel()
+    autoplayRefillTask = nil
+    isAutoplayRefillTried = false
+  }
+
+  /// Called about once per second while playing
+  private func updateAutoplay() {
+    guard let autoplayFiller, let trackedSong, trackedSong == currentlyPlaying else { return }
+    let elapsedTime = backendAudioPlayer.elapsedTime
+    let duration = backendAudioPlayer.duration
+    if listeningTracker.update(elapsedTime: elapsedTime, duration: duration) {
+      autoplayFiller.markAsListened(trackedSong)
+    }
+    removeAutoplaySongsIfDisabled()
+
+    guard settings.user.isAutoplayEnabled, !backendAudioPlayer.isOfflineMode,
+          playerStatus.repeatMode == .off, !isAutoplayRefillTried else { return }
+    // Wait until it is clear whether the current song is a seed, unless there is no time for it
+    let upcomingCount = queueHandler.userQueueCount + queueHandler.nextQueueCount
+    let isLastChance = duration > 0 && duration - elapsedTime < AutoplayRules.lastChanceSeconds
+    let hasOtherSeeds = trackedSong.account.map { autoplayFiller.hasListenedSongs(of: $0) } ?? false
+    if upcomingCount <= AutoplayRules.refillThreshold && listeningTracker.isListened ||
+      upcomingCount == 0 && (hasOtherSeeds || isLastChance) {
+      refillQueueByAutoplay()
+    }
+  }
+
+  private func refillQueueByAutoplay() {
+    guard autoplayRefillTask == nil, let autoplayFiller, let song = currentlyPlaying?.asSong
+    else { return }
+    isAutoplayRefillTried = true
+    autoplayFiller.startTimeout()
+    autoplayRefillTask = Task { @MainActor [weak self] in
+      let songs = await autoplayFiller.findSongs(currentSong: song) {
+        guard let self else { return ([], []) }
+        return (
+          self.queueHandler.getAllPrevQueueItems(),
+          [self.currentlyPlaying].compactMap { $0 } + self.queueHandler.getAllUserQueueItems() +
+            self.queueHandler.getAllNextQueueItems()
+        )
+      }
+      guard let self, !Task.isCancelled else { return }
+      autoplayRefillTask = nil
+      didFindAutoplaySongs(songs)
+    }
+  }
+
+  private func didFindAutoplaySongs(_ songs: [Song]) {
+    // settings and queue could have been changed since the refill has been started
+    let upcomingCount = queueHandler.userQueueCount + queueHandler.nextQueueCount
+    if !songs.isEmpty, settings.user.isAutoplayEnabled, !backendAudioPlayer.isOfflineMode,
+       currentlyPlaying?.isSong ?? false, upcomingCount <= AutoplayRules.refillThreshold {
+      queueHandler.appendAutoplaySongs(songs)
+      autoplayFiller?.markAsSuggested(songs)
+      autoplayQueuedIds.formUnion(songs.map { $0.objectID })
+      notifyPlaylistUpdated()
+    }
+    guard autoplayWait == .nextSong else { return }
+    autoplayWait = .no
+    if let nextPlayerIndex {
+      play(playerIndex: nextPlayerIndex)
+    } else {
+      stop()
+    }
+  }
+
+  /// The queue is refilled before it ends. So without this, switching autoplay off would only have
+  /// an effect after the songs that have already been added.
+  private func removeAutoplaySongsIfDisabled() {
+    guard !settings.user.isAutoplayEnabled, !autoplayQueuedIds.isEmpty,
+          playerStatus.playerMode == .music else { return }
+    let upcomingSongs = queueHandler.getAllNextQueueItems()
+    var isAnyRemoved = false
+    for (index, song) in upcomingSongs.enumerated().reversed()
+      where autoplayQueuedIds.contains(song.objectID) {
+      queueHandler.removePlayable(at: PlayerIndex(queueType: .next, index: index))
+      autoplayFiller?.unmarkAsSuggested(song)
+      isAnyRemoved = true
+    }
+    autoplayQueuedIds.removeAll()
+    isAutoplayRefillTried = false
+    if isAnyRemoved { notifyPlaylistUpdated() }
+  }
+
+  /// Once the last song has ended, iOS would suspend the app in the background before the server
+  /// has answered. The activity lasts as long as its block is running.
+  private func updateAutoplayBackgroundActivity() {
+    if autoplayWait == .nextSong {
+      guard autoplayActivityEnd == nil else { return }
+      let activityEnd = DispatchSemaphore(value: 0)
+      autoplayActivityEnd = activityEnd
+      ProcessInfo.processInfo.performExpiringActivity(withReason: "Autoplay") { isExpired in
+        if isExpired {
+          activityEnd.signal()
+        } else {
+          _ = activityEnd.wait(timeout: .now() + AutoplayRules.requestTimeout)
         }
       }
     } else {
-      stop()
+      autoplayActivityEnd?.signal()
+      autoplayActivityEnd = nil
     }
   }
 
@@ -249,6 +397,9 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   }
 
   func pause() {
+    if autoplayWait == .nextSong {
+      autoplayWait = backendAudioPlayer.canBeContinued ? .no : .paused
+    }
     if let currentlyPlaying = currentlyPlaying,
        currentlyPlaying.isRadio {
       stopButRemainIndex()
@@ -260,12 +411,14 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
 
   // BackendAudioPlayerNotifiable
   func stop() {
+    cancelAutoplay()
     backendAudioPlayer.stop()
     playerStatus.stop()
     notifyPlayerStopped()
   }
 
   func stopButRemainIndex() {
+    cancelAutoplay()
     backendAudioPlayer.stop()
     notifyPlayerStopped()
   }
@@ -305,6 +458,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   // BackendAudioPlayerNotifiable
   func didElapsedTimeChange() {
     notifyElapsedTimeChanged()
+    updateAutoplay()
     if let currentItem = currentlyPlaying {
       savePlayInformation(of: currentItem)
     }
