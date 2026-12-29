@@ -163,7 +163,7 @@ class AutoplaySongPickerTest: XCTestCase {
     XCTAssertEqual(picker.picked.map { $0.id }, ["r0", "r1", "r2", "r3", "r4"])
   }
 
-  func testRelax_RecentPlaysLongestAgoFirst_ButNeverSeeds() {
+  func testRelax_NeverPlayedThenLongestAgoFirst_ButNeverSeeds() {
     let now = Date()
     let played = (1 ... 8).map { song(
       "p\($0)",
@@ -174,7 +174,7 @@ class AutoplaySongPickerTest: XCTestCase {
     picker.pick(from: [[suggestedButRemoved] + played])
     XCTAssertTrue(picker.picked.isEmpty)
     picker.relax()
-    XCTAssertEqual(picker.picked.map { $0.id }, ["p7", "p6", "p5", "p4", "p3"])
+    XCTAssertEqual(picker.picked.map { $0.id }, ["removed", "p7", "p6", "p5", "p4"])
   }
 
   func testRelax_DoesNothingIfThereIsEnough() {

@@ -33,6 +33,8 @@ protocol AutoplaySongSource: AnyObject {
   func getRandomSongs(for account: Account) -> [Song]
   /// The most recent ones, the number of songs is limited
   func getSongs(for account: Account, playedSince date: Date) -> [Song]
+  /// Reads many songs and their artists at once instead of one by one on first use
+  func load(_ songs: [Song])
   func isPlayable(song: Song) -> Bool
 }
 
@@ -57,6 +59,8 @@ final class AutoplayQueueFiller {
   /// queue don't come back this way.
   private var suggestedSongs = [NSManagedObjectID: Song]()
   private var similarSongs = [NSManagedObjectID: SimilarSongs]()
+  /// Only kept while songs are being chosen
+  private var infoCache = [NSManagedObjectID: AutoplaySong]()
   private var runningRequests = Set<NSManagedObjectID>()
   private var deadline = Date.distantFuture
 
@@ -108,6 +112,8 @@ final class AutoplayQueueFiller {
   ) async
     -> [Song] {
     guard let account = currentSong.account else { return [] }
+    infoCache = [:]
+    defer { infoCache = [:] }
     let seeds = getSeeds(currentSong: currentSong, previousSongs: getQueue().previous)
     let mainSeeds = Array(seeds.prefix(AutoplayRules.seedCount))
     let earlierSeeds = seeds.dropFirst(AutoplayRules.seedCount)
@@ -171,8 +177,9 @@ final class AutoplayQueueFiller {
   private func getSeeds(currentSong: Song, previousSongs: [AbstractPlayable]) -> [Song] {
     guard let account = currentSong.account else { return [] }
     let playedSince = Date().addingTimeInterval(-AutoplayRules.recentlyPlayedInterval)
-    let previous = previousSongs.suffix(Self.maxListenedSongs).reversed()
-      .compactMap { $0.asSong }
+    let previousSongs = previousSongs.suffix(Self.maxListenedSongs).compactMap { $0.asSong }
+    source.load(previousSongs)
+    let previous = previousSongs.reversed()
       .filter {
         !skippedIds.contains($0.objectID) && ($0.lastTimePlayed ?? .distantPast) > playedSince
       }
@@ -183,7 +190,7 @@ final class AutoplayQueueFiller {
     var known = AutoplayRecordings()
     var seeds = [Song]()
     for song in candidates {
-      let info = AutoplaySong(song: song)
+      let info = getInfo(song)
       guard !known.contains(info) else { continue }
       known.insert(info)
       seeds.append(song)
@@ -201,9 +208,10 @@ final class AutoplayQueueFiller {
     -> (picker: AutoplaySongPicker, songs: [String: Song]) {
     func infos(_ playables: [AbstractPlayable]) -> [AutoplaySong] {
       var known = Set<NSManagedObjectID>()
-      return playables.compactMap { $0.asSong }
+      let songs = playables.compactMap { $0.asSong }
         .filter { isExisting($0) && known.insert($0.objectID).inserted }
-        .map { AutoplaySong(song: $0) }
+      source.load(songs.filter { infoCache[$0.objectID] == nil })
+      return songs.map { getInfo($0) }
     }
     let playedSince = Date().addingTimeInterval(-AutoplayRules.recentlyPlayedInterval)
     var picker = AutoplaySongPicker(
@@ -225,12 +233,20 @@ final class AutoplayQueueFiller {
     songs: inout [String: Song]
   )
     -> [AutoplaySong] {
-    pool.compactMap { song in
+    source.load(pool.filter { isExisting($0) && infoCache[$0.objectID] == nil })
+    return pool.compactMap { song in
       guard isUsable(song, for: account), source.isPlayable(song: song) else { return nil }
-      let info = AutoplaySong(song: song)
+      let info = getInfo(song)
       songs[info.id] = song
       return info
     }
+  }
+
+  private func getInfo(_ song: Song) -> AutoplaySong {
+    if let info = infoCache[song.objectID] { return info }
+    let info = AutoplaySong(song: song)
+    infoCache[song.objectID] = info
+    return info
   }
 
   private func isExisting(_ song: Song) -> Bool {
@@ -336,6 +352,10 @@ final class LibraryAutoplaySongSource: AutoplaySongSource {
 
   func getSongs(for account: Account, playedSince date: Date) -> [Song] {
     library.getSongs(for: account, playedSince: date, limit: AutoplayRules.maxRecentSongs)
+  }
+
+  func load(_ songs: [Song]) {
+    library.loadSongsWithArtists(songs)
   }
 
   func isPlayable(song: Song) -> Bool {

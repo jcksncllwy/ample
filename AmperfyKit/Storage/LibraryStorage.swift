@@ -1781,6 +1781,19 @@ public class LibraryStorage: PlayableFileCachable {
     return foundSongs.shuffled().map { Song(managedObject: $0) }
   }
 
+  /// Fills songs that have not been read from the database yet with one request
+  func loadSongsWithArtists(_ songs: [Song]) {
+    let unloaded = songs.map { $0.managedObject }.filter {
+      $0.isFault || ($0 as? SongMO)?.artist?.isFault == true
+    }
+    guard unloaded.count > 1 else { return }
+    let fetchRequest: NSFetchRequest<SongMO> = SongMO.fetchRequest()
+    fetchRequest.predicate = NSPredicate(format: "SELF IN %@", unloaded)
+    fetchRequest.returnsObjectsAsFaults = false
+    fetchRequest.relationshipKeyPathsForPrefetching = [#keyPath(SongMO.artist)]
+    _ = try? context.fetch(fetchRequest)
+  }
+
   /// The most recent first
   func getSongs(for account: Account, playedSince date: Date, limit: Int) -> [Song] {
     let fetchRequest: NSFetchRequest<SongMO> = SongMO.fetchRequest()

@@ -201,8 +201,9 @@ struct AutoplaySongPicker {
     let count = AutoplayRules.minBatchSize
     let fresh = seenPools.map { pool in pool.filter { !recent.contains($0) } }
     take(from: fresh, upTo: count, isMixed: false, isArtistLimited: false)
+    // songs that were suggested but never played come first
     let longestAgoFirst = seenPools.flatMap { $0 }.sorted {
-      ($0.lastPlayed ?? .distantFuture) < ($1.lastPlayed ?? .distantFuture)
+      ($0.lastPlayed ?? .distantPast) < ($1.lastPlayed ?? .distantPast)
     }
     take(from: [longestAgoFirst], upTo: count, isMixed: false, isArtistLimited: true)
     take(from: [longestAgoFirst], upTo: count, isMixed: false, isArtistLimited: false)

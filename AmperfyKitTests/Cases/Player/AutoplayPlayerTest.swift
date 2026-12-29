@@ -17,6 +17,7 @@
 //
 
 @testable import AmperfyKit
+import CoreData
 import XCTest
 
 // MARK: - MOCK_AutoplaySongSource
@@ -58,6 +59,7 @@ final class MOCK_AutoplaySongSource: AutoplaySongSource {
   func getFavoriteSongs(for account: Account) -> [Song] { favoriteSongs }
   func getRandomSongs(for account: Account) -> [Song] { randomSongs }
   func getSongs(for account: Account, playedSince date: Date) -> [Song] { recentSongs }
+  func load(_ songs: [Song]) {}
   func isPlayable(song: Song) -> Bool { !unplayableIds.contains(song.id) }
 }
 
@@ -528,8 +530,22 @@ class AutoplayPlayerTest: XCTestCase {
 
   // MARK: Large library
 
-  /// Longest time the main actor is blocked while a refill needs all fallbacks
-  func testLargeLibrary_RefillDoesNotBlockMainActor() async {
+  /// A database file like in the app: the in-memory store of the other tests is slow in finding IDs
+  private func openDatabase(_ url: URL) -> NSPersistentContainer {
+    let container = NSPersistentContainer(
+      name: "Amperfy",
+      managedObjectModel: CoreDataPersistentManager.managedObjectModel
+    )
+    let description = NSPersistentStoreDescription(url: url)
+    description.type = NSSQLiteStoreType
+    description.shouldAddStoreAsynchronously = false
+    container.persistentStoreDescriptions = [description]
+    container.loadPersistentStores { _, error in XCTAssertNil(error) }
+    return container
+  }
+
+  private func createLargeLibrary(_ library: LibraryStorage) {
+    let account = library.getAccount(info: TestAccountInfo.create1())
     let artists = (0 ..< 500).map { index in
       let artist = library.createArtist(account: account)
       artist.id = "artist-\(index)"
@@ -550,7 +566,24 @@ class AutoplayPlayerTest: XCTestCase {
       song.lastTimePlayed = index % 5 == 0 ? now.addingTimeInterval(-Double(index)) : nil
     }
     library.saveContext()
-    let songs = library.getFavoriteSongs(for: account).filter { $0.id.hasPrefix("large") }
+  }
+
+  /// Longest time the main actor is blocked while a refill needs all fallbacks
+  func testLargeLibrary_RefillDoesNotBlockMainActor() async throws {
+    let folder = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("large.sqlite")
+    let creation = openDatabase(url)
+    let createdLibrary = LibraryStorage(context: creation.viewContext)
+    createLargeLibrary(createdLibrary)
+
+    // opened again, so that nothing has been read yet
+    let container = openDatabase(url)
+    let library = LibraryStorage(context: container.viewContext)
+    let account = library.getAccount(info: TestAccountInfo.create1())
+    let songs = library.getFavoriteSongs(for: account)
     XCTAssertEqual(songs.count, 2_500)
     let source = LibraryAutoplaySongSource(
       library: library,
@@ -560,7 +593,7 @@ class AutoplayPlayerTest: XCTestCase {
     )
     let filler = AutoplayQueueFiller(source: source)
     songs.prefix(5).forEach { filler.markAsListened($0) }
-    songs[0].managedObject.managedObjectContext?.refreshAllObjects()
+    container.viewContext.refreshAllObjects()
 
     var longestBlock = 0.0
     let heartbeat = Task { @MainActor in
@@ -585,7 +618,7 @@ class AutoplayPlayerTest: XCTestCase {
       duration * 1_000, longestBlock * 1_000, idleBlock * 1_000, result.count
     ))
     XCTAssertGreaterThanOrEqual(result.count, AutoplayRules.minBatchSize)
-    XCTAssertLessThan(longestBlock, 0.5)
+    XCTAssertLessThan(longestBlock, 0.25)
   }
 
   // MARK: Library
