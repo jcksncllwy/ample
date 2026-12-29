@@ -165,8 +165,8 @@ public class AmperKit {
     curPlayer.autoplayFiller = AutoplayQueueFiller(source: LibraryAutoplaySongSource(
       library: storage.main.library,
       networkMonitor: networkMonitor,
-      getLibrarySyncerCB: { accountInfo in
-        self.getMeta(accountInfo).librarySyncer
+      getLibrarySyncerCB: { [weak self] accountInfo in
+        self?.getMeta(accountInfo).librarySyncer
       },
       isTranscodingActiveCB: { [weak backendAudioPlayer] in
         backendAudioPlayer?.streamingTranscodings

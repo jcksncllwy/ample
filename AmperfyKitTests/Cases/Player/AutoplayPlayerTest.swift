@@ -500,7 +500,106 @@ class AutoplayPlayerTest: XCTestCase {
     XCTAssertTrue(upcomingIds.dropFirst(2).allSatisfy { $0.hasPrefix("z") })
   }
 
+  /// Shuffling shuffles the whole queue, wherever its songs are from
+  func testShuffleAfterRefill_MixesAlbumAndAutoplaySongs() async {
+    source.answers["s7"] = .songs(createSongs("x", 10))
+    play(createSongs("s", 10), index: 7)
+    listen()
+    await waitUntil("refill") { queue.nextQueueCount == 12 }
+    XCTAssertEqual(Array(upcomingIds.prefix(3)), ["s8", "s9", "x0"])
+    player.toggleShuffle()
+    XCTAssertEqual(player.currentlyPlaying?.id, "s7")
+    XCTAssertEqual(upcomingIds.count, 19)
+    XCTAssertEqual(upcomingIds.count { $0.hasPrefix("x") }, 10)
+    player.toggleShuffle()
+    XCTAssertEqual(Array(upcomingIds.prefix(3)), ["s8", "s9", "x0"])
+  }
+
+  func testManySongsQueuedDuringRefill_NothingIsAdded() async {
+    source.answers["s0"] = .waiting(createSongs("x", 10))
+    play(createSongs("s", 1))
+    listen()
+    await settle()
+    player.appendContextQueue(playables: createSongs("m", 20))
+    source.release()
+    await settle()
+    XCTAssertEqual(queue.nextQueueCount, 20)
+  }
+
+  // MARK: Large library
+
+  /// Longest time the main actor is blocked while a refill needs all fallbacks
+  func testLargeLibrary_RefillDoesNotBlockMainActor() async {
+    let artists = (0 ..< 500).map { index in
+      let artist = library.createArtist(account: account)
+      artist.id = "artist-\(index)"
+      artist.name = "Artist \(index)"
+      return artist
+    }
+    let now = Date()
+    for index in 0 ..< 3_500 {
+      let song = library.createSong(account: account)
+      song.id = "large\(index)"
+      song.title = "Song \(index) (feat. Somebody Else) [2011 Remaster]"
+      // the first artist is a prolific one
+      song.artist = artists[index < 400 ? 0 : index % 500]
+      song.remoteDuration = 200
+      song.relFilePath = URL(string: "testSong")!
+      song.isFavorite = index < 2_500
+      // few candidates remain among the favorites
+      song.lastTimePlayed = index % 5 == 0 ? now.addingTimeInterval(-Double(index)) : nil
+    }
+    library.saveContext()
+    let songs = library.getFavoriteSongs(for: account).filter { $0.id.hasPrefix("large") }
+    XCTAssertEqual(songs.count, 2_500)
+    let source = LibraryAutoplaySongSource(
+      library: library,
+      networkMonitor: MOCK_NetworkMonitor(),
+      getLibrarySyncerCB: { _ in MOCK_LibrarySyncer() },
+      isTranscodingActiveCB: { false }
+    )
+    let filler = AutoplayQueueFiller(source: source)
+    songs.prefix(5).forEach { filler.markAsListened($0) }
+    songs[0].managedObject.managedObjectContext?.refreshAllObjects()
+
+    var longestBlock = 0.0
+    let heartbeat = Task { @MainActor in
+      var last = Date()
+      while !Task.isCancelled {
+        try? await Task.sleep(nanoseconds: 1_000_000)
+        longestBlock = max(longestBlock, -last.timeIntervalSinceNow)
+        last = Date()
+      }
+    }
+    await settle()
+    let idleBlock = longestBlock
+    longestBlock = 0
+    let start = Date()
+    filler.startTimeout()
+    let result = await filler.findSongs(currentSong: songs[0]) { (Array(songs), [songs[0]]) }
+    let duration = -start.timeIntervalSinceNow
+    try? await Task.sleep(nanoseconds: 20_000_000)
+    heartbeat.cancel()
+    print(String(
+      format: "TIMING refill %.0f ms, longest block %.0f ms (idle %.0f ms), %d songs",
+      duration * 1_000, longestBlock * 1_000, idleBlock * 1_000, result.count
+    ))
+    XCTAssertGreaterThanOrEqual(result.count, AutoplayRules.minBatchSize)
+    XCTAssertLessThan(longestBlock, 0.5)
+  }
+
   // MARK: Library
+
+  func testLibrary_RandomSample() {
+    let songs = createSongs("x", 30)
+    songs.prefix(20).forEach { $0.isFavorite = true }
+    library.saveContext()
+    let favorites = library.getRandomSongs(for: account, count: 15, onlyFavorites: true)
+    XCTAssertEqual(Set(favorites.map { $0.id }).count, 15)
+    XCTAssertTrue(favorites.allSatisfy { $0.isFavorite })
+    let artistSongs = library.getRandomSongs(for: account, count: 15, by: songs[3].artist)
+    XCTAssertEqual(artistSongs.map { $0.id }, ["x3"])
+  }
 
   func testLibrary_SongsPlayedSince() {
     let songs = createSongs("x", 3)
@@ -508,7 +607,10 @@ class AutoplayPlayerTest: XCTestCase {
     songs[1].lastTimePlayed = Date().addingTimeInterval(-3 * 24 * 60 * 60)
     library.saveContext()
     let since = Date().addingTimeInterval(-AutoplayRules.recentlyPlayedInterval)
-    XCTAssertEqual(library.getSongs(for: account, playedSince: since).map { $0.id }, ["x0"])
+    XCTAssertEqual(
+      library.getSongs(for: account, playedSince: since, limit: 9).map { $0.id },
+      ["x0"]
+    )
   }
 
   func testLibrarySource_IsPlayable() {

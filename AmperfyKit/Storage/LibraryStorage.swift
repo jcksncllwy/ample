@@ -1750,8 +1750,45 @@ public class LibraryStorage: PlayableFileCachable {
     return songs ?? [Song]()
   }
 
-  func getSongs(for account: Account, playedSince date: Date) -> [Song] {
+  /// A random sample. Only the IDs of all matching songs are read, so it is fast for large libraries.
+  func getRandomSongs(
+    for account: Account,
+    count: Int,
+    by artist: Artist? = nil,
+    onlyFavorites: Bool = false
+  )
+    -> [Song] {
+    var predicates = [
+      getFetchPredicate(forAccount: account),
+      SongMO.excludeServerDeleteUncachedSongsFetchPredicate,
+    ]
+    if let artist { predicates.append(getFetchPredicate(forArtist: artist)) }
+    if onlyFavorites {
+      predicates.append(NSPredicate(format: "%K == TRUE", #keyPath(SongMO.isFavorite)))
+    }
+    let idRequest = NSFetchRequest<NSManagedObjectID>(entityName: "Song")
+    idRequest.resultType = .managedObjectIDResultType
+    idRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
+    let sample = ((try? context.fetch(idRequest)) ?? [])[randomPick: count]
+    guard !sample.isEmpty else { return [] }
+
     let fetchRequest: NSFetchRequest<SongMO> = SongMO.fetchRequest()
+    fetchRequest.predicate = NSPredicate(format: "SELF IN %@", sample)
+    fetchRequest.relationshipKeyPathsForPrefetching = [
+      #keyPath(SongMO.artist), #keyPath(SongMO.album),
+    ]
+    let foundSongs = (try? context.fetch(fetchRequest)) ?? []
+    return foundSongs.shuffled().map { Song(managedObject: $0) }
+  }
+
+  /// The most recent first
+  func getSongs(for account: Account, playedSince date: Date, limit: Int) -> [Song] {
+    let fetchRequest: NSFetchRequest<SongMO> = SongMO.fetchRequest()
+    fetchRequest.sortDescriptors = [
+      NSSortDescriptor(key: #keyPath(SongMO.lastPlayedDate), ascending: false),
+    ]
+    fetchRequest.fetchLimit = limit
+    fetchRequest.relationshipKeyPathsForPrefetching = [#keyPath(SongMO.artist)]
     fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
       getFetchPredicate(forAccount: account),
       NSPredicate(format: "%K >= %@", #keyPath(SongMO.lastPlayedDate), date as NSDate),

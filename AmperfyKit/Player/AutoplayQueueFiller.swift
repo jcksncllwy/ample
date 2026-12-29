@@ -27,9 +27,11 @@ import os.log
 protocol AutoplaySongSource: AnyObject {
   /// Throws if there is no answer, an empty answer means that the server knows no similar songs
   func requestSimilarSongs(to song: Song, count: Int) async throws -> [Song]
+  // Random samples: the number of songs is limited
   func getSongs(ofArtistOf song: Song) -> [Song]
   func getFavoriteSongs(for account: Account) -> [Song]
   func getRandomSongs(for account: Account) -> [Song]
+  /// The most recent ones, the number of songs is limited
   func getSongs(for account: Account, playedSince date: Date) -> [Song]
   func isPlayable(song: Song) -> Bool
 }
@@ -115,6 +117,7 @@ final class AutoplayQueueFiller {
       pools.append(await getSimilarSongs(to: seed))
     }
     for seed in earlierSeeds {
+      guard isRefillNeeded(queue: getQueue()) else { return [] }
       let batch = createPicker(
         pools: pools, seeds: seeds, currentSong: currentSong, account: account, queue: getQueue()
       )
@@ -125,14 +128,15 @@ final class AutoplayQueueFiller {
 
     // no more waiting from here on, so the queue can't change anymore
     let queue = getQueue()
+    guard isRefillNeeded(queue: queue) else { return [] }
     var (picker, songs) = createPicker(
       pools: pools, seeds: seeds, currentSong: currentSong, account: account, queue: queue
     )
     let fallbacks: [(name: String, getPools: () -> [[Song]])] = [
       ("same artists", { mainSeeds.filter { self.isUsable($0, for: account) }
-          .map { self.source.getSongs(ofArtistOf: $0).shuffled() }
+          .map { self.source.getSongs(ofArtistOf: $0) }
       }),
-      ("favorites", { [self.source.getFavoriteSongs(for: account).shuffled()] }),
+      ("favorites", { [self.source.getFavoriteSongs(for: account)] }),
       ("random", { [self.source.getRandomSongs(for: account)] }),
     ]
     for fallback in fallbacks where !picker.isEnough {
@@ -151,6 +155,15 @@ final class AutoplayQueueFiller {
     let result = picker.arranged(after: AutoplaySong(song: lastSong)).compactMap { songs[$0.id] }
     os_log("%d seeds -> %d songs", log: log, type: .info, mainSeeds.count, result.count)
     return result
+  }
+
+  /// The user can have queued any number of songs in the meantime
+  private func isRefillNeeded(
+    queue: (previous: [AbstractPlayable], upcoming: [AbstractPlayable])
+  )
+    -> Bool {
+    // the current song is one of the upcoming ones
+    queue.upcoming.count <= AutoplayRules.refillThreshold + 1
   }
 
   /// The most recent first: what has been listened to, then what was played in this queue before
@@ -187,13 +200,17 @@ final class AutoplayQueueFiller {
   )
     -> (picker: AutoplaySongPicker, songs: [String: Song]) {
     func infos(_ playables: [AbstractPlayable]) -> [AutoplaySong] {
-      playables.compactMap { $0.asSong }.filter { isExisting($0) }.map { AutoplaySong(song: $0) }
+      var known = Set<NSManagedObjectID>()
+      return playables.compactMap { $0.asSong }
+        .filter { isExisting($0) && known.insert($0.objectID).inserted }
+        .map { AutoplaySong(song: $0) }
     }
     let playedSince = Date().addingTimeInterval(-AutoplayRules.recentlyPlayedInterval)
     var picker = AutoplaySongPicker(
       blocked: infos(seeds + [currentSong] + queue.upcoming),
       recent: infos(
-        source.getSongs(for: account, playedSince: playedSince) + queue.previous +
+        source.getSongs(for: account, playedSince: playedSince) +
+          queue.previous.suffix(AutoplayRules.maxRecentSongs) +
           Array(suggestedSongs.values)
       )
     )
@@ -275,17 +292,15 @@ extension AutoplaySong {
 /// Similar songs from the server, everything else from the local library
 @MainActor
 final class LibraryAutoplaySongSource: AutoplaySongSource {
-  private static let randomSongCount = 50
-
   private let library: LibraryStorage
   private let networkMonitor: NetworkMonitorFacade
-  private let getLibrarySyncerCB: GetLibrarySyncerCallback
+  private let getLibrarySyncerCB: (AccountInfo) -> LibrarySyncer?
   private let isTranscodingActiveCB: () -> Bool
 
   init(
     library: LibraryStorage,
     networkMonitor: NetworkMonitorFacade,
-    getLibrarySyncerCB: @escaping GetLibrarySyncerCallback,
+    getLibrarySyncerCB: @escaping (AccountInfo) -> LibrarySyncer?,
     isTranscodingActiveCB: @escaping () -> Bool
   ) {
     self.library = library
@@ -297,25 +312,30 @@ final class LibraryAutoplaySongSource: AutoplaySongSource {
   func requestSimilarSongs(to song: Song, count: Int) async throws -> [Song] {
     // the syncer answers without network with an empty list
     guard networkMonitor.isConnectedToNetwork else { throw URLError(.notConnectedToInternet) }
-    guard let accountInfo = song.account?.info else { throw BackendError.noCredentials }
-    return try await getLibrarySyncerCB(accountInfo).requestSimilarSongs(song: song, count: count)
+    guard let accountInfo = song.account?.info, let librarySyncer = getLibrarySyncerCB(accountInfo)
+    else { throw BackendError.noCredentials }
+    return try await librarySyncer.requestSimilarSongs(song: song, count: count)
   }
 
   func getSongs(ofArtistOf song: Song) -> [Song] {
     guard let account = song.account, let artist = song.artist else { return [] }
-    return library.getSongs(for: account, whichContainsSongsWithArtist: artist)
+    return library.getRandomSongs(for: account, count: AutoplayRules.fallbackSampleSize, by: artist)
   }
 
   func getFavoriteSongs(for account: Account) -> [Song] {
-    library.getFavoriteSongs(for: account)
+    library.getRandomSongs(
+      for: account,
+      count: AutoplayRules.fallbackSampleSize,
+      onlyFavorites: true
+    )
   }
 
   func getRandomSongs(for account: Account) -> [Song] {
-    library.getRandomSongs(for: account, count: Self.randomSongCount, onlyCached: false)
+    library.getRandomSongs(for: account, count: AutoplayRules.fallbackSampleSize, by: nil)
   }
 
   func getSongs(for account: Account, playedSince date: Date) -> [Song] {
-    library.getSongs(for: account, playedSince: date)
+    library.getSongs(for: account, playedSince: date, limit: AutoplayRules.maxRecentSongs)
   }
 
   func isPlayable(song: Song) -> Bool {

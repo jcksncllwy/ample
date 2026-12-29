@@ -36,6 +36,9 @@ enum AutoplayRules {
   /// Limits the familiar as well as the unfamiliar songs of a batch, as long as there are both
   static let maxSongsOfSameFamiliarity = 7
   static let recentlyPlayedInterval: TimeInterval = 24 * 60 * 60
+  /// Libraries, queues and lists of favorites can be large, but all of this runs on the main actor
+  static let maxRecentSongs = 500
+  static let fallbackSampleSize = 100
   /// A song counts as listened after this many seconds or half of its duration
   static let listenedSeconds = 30.0
   /// The same recording can have a slightly different duration on another album
@@ -85,6 +88,9 @@ struct AutoplaySong: Equatable {
 
   /// The first artist: "A, B", "A; B", "A feat. B" and "A" are the same artist
   private static func createArtistKey(_ artist: String) -> String {
+    guard hasAny(of: [",", ";", " / ", " f", " F", "(f", "(F"], in: artist) else {
+      return simplify(artist)
+    }
     let first = artist.replacingOccurrences(
       of: #"\s*(,|;|\s/\s|\s\(?(feat|ft|featuring)\b).*$"#,
       with: "",
@@ -95,6 +101,7 @@ struct AutoplaySong: Equatable {
 
   /// Without additions that don't name another recording. "Live", "Remix" etc. are kept.
   private static func createTitleKey(_ title: String) -> String {
+    guard hasAny(of: ["(", "[", " - ", " f", " F"], in: title) else { return simplify(title) }
     let addition =
       #"(feat|ft|featuring)\b[^)\]]*|((\d{4}|digital(ly)?)\s+)*remaster(ed)?(\s+(\d{4}|version))*|explicit|(album|single|original) version"#
     let shortened = title
@@ -114,6 +121,11 @@ struct AutoplaySong: Equatable {
         options: [.regularExpression, .caseInsensitive]
       )
     return simplify(shortened)
+  }
+
+  /// Most names have no additions and can skip the slow regular expressions
+  private static func hasAny(of parts: [String], in text: String) -> Bool {
+    parts.contains { text.contains($0) }
   }
 
   private static func simplify(_ text: String) -> String {
