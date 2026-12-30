@@ -356,6 +356,15 @@ public struct AccountSetting: Sendable, Codable {
     set { _homeSectionOrder = newValue }
   }
 
+  /// The button at the top of Home. Not one of the sections: another version of the app could not
+  /// read settings with a section it doesn't know.
+  // optional: settings stored before this property existed must still decode
+  private var _isMagicShuffleOnHome: Bool?
+  public var isMagicShuffleOnHome: Bool {
+    get { _isMagicShuffleOnHome ?? true }
+    set { _isMagicShuffleOnHome = newValue }
+  }
+
   private var _initialSyncCompletedAlbumBatches: Set<Int>? = nil
   public var initialSyncCompletedAlbumBatches: Set<Int>? {
     get { _initialSyncCompletedAlbumBatches }

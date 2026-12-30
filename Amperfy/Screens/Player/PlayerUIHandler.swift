@@ -41,9 +41,9 @@ class PlayerUIHandler: NSObject {
 
   private var player: PlayerFacade
   private var style: PlayerUIStyle
-  /// Only evaluated for the popup player style: hides the shuffle and repeat buttons when the
-  /// surrounding UI already offers them (queue inspector next to the macOS player bar)
-  var isShuffleAndRepeatHidden = false
+  /// Only evaluated for the popup player style: hides the repeat button when the
+  /// surrounding UI already offers it (queue inspector next to the macOS player bar)
+  var isRepeatHidden = false
 
   init(player: PlayerFacade, style: PlayerUIStyle) {
     self.player = player
@@ -218,7 +218,7 @@ class PlayerUIHandler: NSObject {
       config.image = image?
         .withConfiguration(UIImage.SymbolConfiguration(scale: .medium))
       repeatButton.configuration = config
-      repeatButton.isHidden = isShuffleAndRepeatHidden
+      repeatButton.isHidden = isRepeatHidden
     }
     repeatButton.isSelected = isSelected
   }
@@ -232,32 +232,42 @@ class PlayerUIHandler: NSObject {
       shuffleButton.tintColor = player.isShuffle ? .tintColor : .secondaryLabel
       shuffleButton.backgroundColor = player.isShuffle ? .tintColor.withAlphaComponent(0.2) : .clear
     case .popupPlayer:
-      var config = UIButton.Configuration.player(isSelected: player.isShuffle)
-      config.image = .shuffle
-        .withConfiguration(UIImage.SymbolConfiguration(scale: .medium))
-      shuffleButton.configuration = config
-      shuffleButton.isHidden = isShuffleAndRepeatHidden
+      break // see refreshShuffleButtons
     }
     shuffleButton.isEnabled = appDelegate.storage.settings.user.isPlayerShuffleButtonEnabled
     shuffleButton.isSelected = player.isShuffle
   }
 
-  func suggestionsButtonPushed() {
-    appDelegate.toggleSuggestions()
+  func magicShuffleButtonPushed() {
+    appDelegate.toggleMagicShuffle()
   }
 
-  /// The button is only displayed if there is a source of suggestions
-  func refreshSuggestionsButton(suggestionsButton: UIButton) {
-    let isOn = player.suggestions?.isOn ?? false
-    let isAvailable = player.playerMode == .music && player.suggestions?.isAvailable ?? false
-    suggestionsButton.accessibilityLabel = isOn ? "Suggestions On" : "Suggestions Off"
-    var config = UIButton.Configuration.player(isSelected: isOn)
-    config.image = .suggestions
-      .withConfiguration(UIImage.SymbolConfiguration(scale: .medium))
-    suggestionsButton.configuration = config
-    suggestionsButton.isHidden = !isAvailable || isShuffleAndRepeatHidden
-    suggestionsButton.isEnabled = appDelegate.storage.settings.user.isPlayerShuffleButtonEnabled
-    suggestionsButton.isSelected = isOn
+  /// Both only for music. Magic Shuffle is hidden without a source of suggestions, and disabled if
+  /// the queue can't have any.
+  func refreshShuffleButtons(
+    magicShuffleButton: PlayerToggleButton,
+    shuffleButton: PlayerToggleButton
+  ) {
+    let suggestions = player.suggestions
+    let isMusic = player.playerMode == .music
+    let isAllowed = appDelegate.storage.settings.user.isPlayerShuffleButtonEnabled
+    let account = player.currentlyPlaying?.account ?? appDelegate.storage.settings.accounts.active
+      .map { appDelegate.storage.main.library.getAccount(info: $0) }
+    let hasSource = account.map { suggestions?.isAvailable(for: $0) ?? false } ?? false
+    magicShuffleButton.display(
+      name: AppDelegate.magicShuffleName,
+      image: .suggestions,
+      isOn: suggestions?.isOn ?? false,
+      isEnabled: isMusic && isAllowed && suggestions?.isAvailable ?? false,
+      isVisible: isMusic && hasSource
+    )
+    shuffleButton.display(
+      name: "Shuffle",
+      image: .shuffle,
+      isOn: player.isShuffle,
+      isEnabled: isMusic && isAllowed,
+      isVisible: isMusic
+    )
   }
 
   func refreshAutoplayButton(autoplayButton: UIButton) {

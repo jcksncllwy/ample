@@ -224,7 +224,7 @@ struct PlayerSettingsView: View {
 
         SettingsSection(
           content: {
-            SettingsRow(title: "Suggestions") {
+            SettingsRow(title: "Magic Shuffle") {
               if isServiceSuggesting {
                 Text("From the service").foregroundStyle(.secondary)
               } else { Menu(suggestionPlaylistName) {
@@ -236,8 +236,8 @@ struct PlayerSettingsView: View {
             }
           },
           footer: isServiceSuggesting ?
-            "Shuffle can mix in the songs the service below suggests. They are marked with a sparkle and stay out of all other shuffles." :
-            "Shuffle can mix in the songs of this playlist. They are marked with a sparkle and stay out of all other shuffles unless they are favorites. A playlist named “Suggested” is used automatically."
+            "Magic Shuffle mixes the songs the service below suggests into a shuffle. They are marked with a sparkle and stay out of all other shuffles." :
+            "Magic Shuffle mixes the songs of this playlist into a shuffle. They are marked with a sparkle and stay out of all other shuffles unless they are favorites. A playlist named “Suggested” is used automatically."
         )
 
         SettingsSection(

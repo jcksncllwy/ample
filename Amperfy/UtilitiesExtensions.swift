@@ -567,6 +567,16 @@ extension UIViewController {
   }
 }
 
+extension UIScrollView {
+  /// Together with a collapsed search bar, the effect at the top swallows all touches down to 34
+  /// points below the title bar. At rest, the buttons at the top of a list are there. So it only
+  /// begins once something is scrolled behind the title.
+  func refreshTopEdgeEffect() {
+    let isAtRest = contentOffset.y + adjustedContentInset.top <= 8
+    if topEdgeEffect.isHidden != isAtRest { topEdgeEffect.isHidden = isAtRest }
+  }
+}
+
 extension UISearchBar {
   /// Whether the list is limited to cached entries. Mac Catalyst has no scope bar
   /// (see `configureSearchController`), so offline mode alone decides there.

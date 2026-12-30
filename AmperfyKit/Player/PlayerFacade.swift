@@ -93,6 +93,7 @@ public struct PlayContext {
   let index: Int
   let name: String
   let playables: [AbstractPlayable]
+  public var isEmpty: Bool { playables.isEmpty }
   let type: PlayerMode
   public var isKeepIndexDuringShuffle: Bool = false
   /// Set if the songs are from a playlist

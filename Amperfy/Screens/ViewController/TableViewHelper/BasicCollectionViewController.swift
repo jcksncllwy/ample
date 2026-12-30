@@ -51,6 +51,15 @@ class BasicCollectionViewController: UICollectionViewController {
   override func viewIsAppearing(_ animated: Bool) {
     super.viewIsAppearing(animated)
     applyOfflineMode()
+    collectionView.refreshTopEdgeEffect()
+  }
+
+  override func scrollViewDidScroll(_ scrollView: UIScrollView) {
+    scrollView.refreshTopEdgeEffect()
+  }
+
+  override func scrollViewDidChangeAdjustedContentInset(_ scrollView: UIScrollView) {
+    scrollView.refreshTopEdgeEffect()
   }
 
   /// The account of the listed items (each list returns its own; the base falls back to the

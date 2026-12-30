@@ -41,6 +41,8 @@ final class HomeVC: UICollectionViewController {
   private let sharedHome: HomeManager
   /// From viewIsAppearing, which fetches the newest elements, to viewDidDisappear
   private var isAppeared = false
+  private static let magicShuffleKind = "HomeMagicShuffle"
+  private var isMagicShuffleShown = false
 
   // MARK: - Init
 
@@ -102,9 +104,16 @@ final class HomeVC: UICollectionViewController {
     )
     configureCollectionView()
     configureDataSource()
+    refreshMagicShuffle()
     sharedHome.createFetchController()
     applySnapshot(animated: false)
 
+    appDelegate.notificationHandler.register(
+      self,
+      selector: #selector(refreshMagicShuffle),
+      name: .suggestionsChanged,
+      object: nil
+    )
     appDelegate.notificationHandler.register(
       self,
       selector: #selector(refreshOfflineMode),
@@ -121,6 +130,7 @@ final class HomeVC: UICollectionViewController {
   override func viewIsAppearing(_ animated: Bool) {
     super.viewIsAppearing(animated)
     isAppeared = true
+    refreshMagicShuffle()
     extendSafeAreaToAccountForMiniPlayer()
     sharedHome.updateFromRemote()
   }
@@ -132,7 +142,8 @@ final class HomeVC: UICollectionViewController {
 
   // MARK: - Layout
 
-  private static func createLayout() -> UICollectionViewCompositionalLayout {
+  private static func createLayout(hasMagicShuffle: Bool = false)
+    -> UICollectionViewCompositionalLayout {
     let layout = UICollectionViewCompositionalLayout { sectionIndex, environment in
       guard let _ = HomeSection(rawValue: sectionIndex) else { return nil }
 
@@ -178,7 +189,39 @@ final class HomeVC: UICollectionViewController {
 
       return sectionLayout
     }
+    if hasMagicShuffle {
+      let configuration = UICollectionViewCompositionalLayoutConfiguration()
+      configuration.boundarySupplementaryItems = [NSCollectionLayoutBoundarySupplementaryItem(
+        layoutSize: NSCollectionLayoutSize(
+          widthDimension: .fractionalWidth(1.0),
+          heightDimension: .estimated(80)
+        ),
+        elementKind: magicShuffleKind,
+        alignment: .top
+      )]
+      layout.configuration = configuration
+    }
     return layout
+  }
+
+  /// The button at the very top, only while suggestions are available
+  @objc
+  private func refreshMagicShuffle() {
+    let isShown = appDelegate.isMagicShuffleOffered(for: account) &&
+      appDelegate.storage.settings.accounts.getSetting(account.info).read.isMagicShuffleOnHome
+    guard isShown != isMagicShuffleShown else { return }
+    isMagicShuffleShown = isShown
+    // the button takes its place above what is there: whoever is at the top wants to see it
+    let offset = collectionView.contentOffset
+    let isAtTop = offset.y + collectionView.adjustedContentInset.top <= 1
+    // a new layout: a changed one moves the list by the height of the button at later updates
+    collectionView.setCollectionViewLayout(
+      Self.createLayout(hasMagicShuffle: isShown),
+      animated: false
+    )
+    guard isAtTop, viewIfLoaded?.window != nil else { return }
+    collectionView.layoutIfNeeded()
+    collectionView.contentOffset = offset
   }
 
   // MARK: - CollectionView Setup
@@ -193,6 +236,11 @@ final class HomeVC: UICollectionViewController {
       SectionHeaderView.self,
       forSupplementaryViewOfKind: UICollectionView.elementKindSectionHeader,
       withReuseIdentifier: SectionHeaderView.reuseID
+    )
+    collectionView.register(
+      HomeMagicShuffleView.self,
+      forSupplementaryViewOfKind: Self.magicShuffleKind,
+      withReuseIdentifier: HomeMagicShuffleView.reuseID
     )
   }
 
@@ -217,6 +265,16 @@ final class HomeVC: UICollectionViewController {
     }
 
     dataSource.supplementaryViewProvider = { [weak self] collectionView, kind, indexPath in
+      if kind == Self.magicShuffleKind {
+        let view = collectionView.dequeueReusableSupplementaryView(
+          ofKind: kind, withReuseIdentifier: HomeMagicShuffleView.reuseID, for: indexPath
+        )
+        (view as? HomeMagicShuffleView)?.onTap = { [weak self] in
+          guard let self else { return }
+          appDelegate.startMagicShuffleOfFavorites(of: account)
+        }
+        return view
+      }
       guard kind == UICollectionView.elementKindSectionHeader,
             let header = collectionView.dequeueReusableSupplementaryView(
               ofKind: kind,
@@ -286,17 +344,24 @@ final class HomeVC: UICollectionViewController {
 
   private func presentSectionEditor() {
     // Build a simple editor using a temporary UIViewController with a table view
+    let settings = appDelegate.storage.settings.accounts.getSetting(account.info).read
     let editor = HomeEditorVC(
-      order: appDelegate.storage.settings.accounts.getSetting(account.info).read.homeSectionOrder,
-      visible: sharedHome.orderedVisibleSections
-    ) { [weak self] order, visible in
+      order: settings.homeSectionOrder,
+      visible: sharedHome.orderedVisibleSections,
+      isMagicShuffleVisible: appDelegate.isMagicShuffleOffered(for: account) ?
+        settings.isMagicShuffleOnHome : nil
+    ) { [weak self] order, visible, isMagicShuffleVisible in
       guard let self else { return }
       sharedHome.orderedVisibleSections = visible
       // same account the order was read from
       appDelegate.storage.settings.accounts.updateSetting(account.info) { accountSettings in
         accountSettings.homeSections = visible
         accountSettings.homeSectionOrder = order
+        if let isMagicShuffleVisible {
+          accountSettings.isMagicShuffleOnHome = isMagicShuffleVisible
+        }
       }
+      refreshMagicShuffle()
       applySnapshot(animated: true)
 
       sharedHome.createFetchController()
@@ -429,6 +494,39 @@ extension HomeVC {
     animator.addCompletion {
       self.performEntityPreviewTransition(for: configuration)
     }
+  }
+}
+
+// MARK: - HomeMagicShuffleView
+
+/// Starts a Magic Shuffle of the favorite songs
+final class HomeMagicShuffleView: UICollectionReusableView {
+  static let reuseID = "HomeMagicShuffleView"
+  private static let maxWidth: CGFloat = 420
+
+  var onTap: (() -> ())?
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    let button = MagicShuffleButton(subtitle: "Favorite Songs") { [weak self] in self?.onTap?() }
+    button.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(button)
+    let fill = button.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16)
+    fill.priority = .defaultHigh
+    NSLayoutConstraint.activate([
+      button.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+      button.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -16),
+      fill,
+      button.widthAnchor.constraint(lessThanOrEqualToConstant: Self.maxWidth),
+      button.heightAnchor.constraint(greaterThanOrEqualToConstant: 56),
+      button.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+      button.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -16),
+    ])
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
   }
 }
 

@@ -168,7 +168,11 @@ class PlaylistDetailVC: SingleSnapshotFetchedResultsTableViewController<Playlist
           []
       ) },
       player: appDelegate.player,
-      isInfoAlwaysHidden: true
+      isInfoAlwaysHidden: true,
+      isMagicShuffleOfferedCb: { [weak self] in
+        guard let self else { return false }
+        return appDelegate.player.suggestions?.isAvailable(for: playlist) ?? false
+      }
     )
     let detailHeaderConfig = DetailHeaderConfiguration(
       entityContainer: playlist,
@@ -185,6 +189,12 @@ class PlaylistDetailVC: SingleSnapshotFetchedResultsTableViewController<Playlist
     )
 
     snapshotDidChange = detailOperationsView?.refresh
+    appDelegate.notificationHandler.register(
+      self,
+      selector: #selector(handleSuggestionsChanged),
+      name: .suggestionsChanged,
+      object: nil
+    )
 
     containableAtIndexPathCallback = { indexPath in
       self.fetchedResultsController.getWrappedEntity(at: indexPath).playable
@@ -200,6 +210,11 @@ class PlaylistDetailVC: SingleSnapshotFetchedResultsTableViewController<Playlist
         playContext: playContext
       ))
     }
+  }
+
+  @objc
+  private func handleSuggestionsChanged() {
+    detailOperationsView?.refresh()
   }
 
   override func viewWillAppear(_ animated: Bool) {

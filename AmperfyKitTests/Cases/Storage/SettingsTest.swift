@@ -93,4 +93,20 @@ class SettingsTest: XCTestCase {
     XCTAssertTrue(reread.isLibrarySynced)
     XCTAssertEqual(reread.librarySyncVersion, AppSettings().librarySyncVersion)
   }
+
+  func testMagicShuffleOnHome_IsShown_AlsoWithSettingsOfAnOlderVersion() throws {
+    var account = AccountSetting()
+    XCTAssertTrue(account.isMagicShuffleOnHome)
+    account.isMagicShuffleOnHome = false
+    account.homeSections = [.podcasts]
+    let data = try JSONEncoder().encode(account)
+    XCTAssertFalse(try JSONDecoder().decode(AccountSetting.self, from: data).isMagicShuffleOnHome)
+    var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    XCTAssertNotNil(object.removeValue(forKey: "_isMagicShuffleOnHome"))
+    let old = try JSONDecoder().decode(
+      AccountSetting.self, from: JSONSerialization.data(withJSONObject: object)
+    )
+    XCTAssertTrue(old.isMagicShuffleOnHome)
+    XCTAssertEqual(old.homeSections, [.podcasts])
+  }
 }

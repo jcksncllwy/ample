@@ -66,6 +66,7 @@
 		504627EA2B73B44C00F481F8 /* PopupPlayerVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 504627E92B73B44C00F481F8 /* PopupPlayerVC.xib */; };
 		5047B7082E3CB90C00D5090C /* PlayerUIHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5047B7072E3CB8D400D5090C /* PlayerUIHandler.swift */; };
 		A0AA10022F10000000000014 /* SuggestionActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000013 /* SuggestionActions.swift */; };
+		A0AA200382CE6377E0EC3D46 /* MagicShuffle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200315E1306B1BCB57A3 /* MagicShuffle.swift */; };
 		A0AA20037BE7A577FFA42EEB /* ReactionActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA2003592746F96EA42CFB /* ReactionActions.swift */; };
 		A0AA2003F1317F32C9A1A644 /* SuggestionReasonVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200368BE875D7F23E061 /* SuggestionReasonVC.swift */; };
 		A0AA2003DC4C0D85DB6DD13F /* SuggestedVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200389D4B866EC132F94 /* SuggestedVC.swift */; };
@@ -804,6 +805,7 @@
 		5046DAF22689B97600B3C37E /* AbstractPlayableMO+CoreDataProperties.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AbstractPlayableMO+CoreDataProperties.swift"; sourceTree = "<group>"; };
 		5047B7072E3CB8D400D5090C /* PlayerUIHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerUIHandler.swift; sourceTree = "<group>"; };
 		A0AA10022F10000000000013 /* SuggestionActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionActions.swift; sourceTree = "<group>"; };
+		A0AA200315E1306B1BCB57A3 /* MagicShuffle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MagicShuffle.swift; sourceTree = "<group>"; };
 		A0AA2003592746F96EA42CFB /* ReactionActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionActions.swift; sourceTree = "<group>"; };
 		A0AA200368BE875D7F23E061 /* SuggestionReasonVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionReasonVC.swift; sourceTree = "<group>"; };
 		A0AA200389D4B866EC132F94 /* SuggestedVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestedVC.swift; sourceTree = "<group>"; };
@@ -1483,6 +1485,7 @@
 			children = (
 				5047B7072E3CB8D400D5090C /* PlayerUIHandler.swift */,
 				A0AA10022F10000000000013 /* SuggestionActions.swift */,
+				A0AA200315E1306B1BCB57A3 /* MagicShuffle.swift */,
 				A0AA2003592746F96EA42CFB /* ReactionActions.swift */,
 				A0AA200368BE875D7F23E061 /* SuggestionReasonVC.swift */,
 				A0AA200389D4B866EC132F94 /* SuggestedVC.swift */,
@@ -2773,6 +2776,7 @@
 				50AFA1492632E83100F198DD /* GenericDetailTableHeader.swift in Sources */,
 				5047B7082E3CB90C00D5090C /* PlayerUIHandler.swift in Sources */,
 				A0AA10022F10000000000014 /* SuggestionActions.swift in Sources */,
+				A0AA200382CE6377E0EC3D46 /* MagicShuffle.swift in Sources */,
 				A0AA20037BE7A577FFA42EEB /* ReactionActions.swift in Sources */,
 				A0AA2003F1317F32C9A1A644 /* SuggestionReasonVC.swift in Sources */,
 				A0AA2003DC4C0D85DB6DD13F /* SuggestedVC.swift in Sources */,

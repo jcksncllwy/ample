@@ -44,18 +44,6 @@ extension AppDelegate {
     if let offset { tableView?.contentOffset = offset }
   }
 
-  func toggleSuggestions() {
-    guard let suggestions = player.suggestions else { return }
-    suggestions.setOn(!suggestions.isOn)
-    if !suggestions.isOn {
-      showMessage("Suggestions taken out of the queue")
-    } else if suggestions.hasUpcomingSuggestions {
-      showMessage("Suggestions on, about 1 in 4 songs")
-    } else {
-      showMessage("Suggestions on, but there are none for now")
-    }
-  }
-
   static var visiblePopupPlayer: PopupPlayerVC? {
     var vc = rootViewController()
     while let next = vc?.presentedViewController, !(vc is PopupPlayerVC) { vc = next }

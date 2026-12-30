@@ -277,6 +277,7 @@
                 <outlet property="entityImage" destination="3rO-9J-GXf" id="YmA-Of-PFc"/>
                 <outlet property="infoLabel" destination="iPX-Fa-tH3" id="j5o-NT-gP7"/>
                 <outlet property="nameTextField" destination="5tB-lt-aqS" id="fqU-iW-Y7N"/>
+                <outlet property="playShuffleInfoHeightConstraint" destination="35o-lw-L0s" id="pSh-Mg-H1c"/>
                 <outlet property="playShuffleInfoContainerView" destination="qxL-Fz-Vwm" id="SSL-Vb-1Vu"/>
                 <outlet property="playShuffleInfoPlaceholderStack" destination="3ks-ab-Tsv" id="0DN-Rf-Ps8"/>
                 <outlet property="subtitleLabel" destination="Mie-tL-VVX" id="Uq3-yR-wnF"/>

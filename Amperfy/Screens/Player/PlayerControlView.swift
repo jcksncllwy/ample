@@ -49,6 +49,10 @@ class PlayerControlView: UIView {
   weak var skipBackwardButton: UIButton!
   @IBOutlet
   weak var skipForwardButton: UIButton!
+  @IBOutlet
+  weak var controlStackView: UIStackView!
+  private let magicShuffleButton = PlayerToggleButton()
+  private let shuffleButton = PlayerToggleButton()
 
   @IBOutlet
   weak var timeSlider: UISlider!
@@ -100,6 +104,7 @@ class PlayerControlView: UIView {
     airplayButton.accessibilityLabel = "AirPlay"
     volumeButton.accessibilityLabel = "Volume"
     optionsButton.accessibilityLabel = "Options"
+    setupShuffleButtons()
     refreshPlayer()
     playerHandler?.refreshPlayerOptions(
       optionsButton: optionsButton,
@@ -118,6 +123,36 @@ class PlayerControlView: UIView {
           liveLabel: self.liveLabel
         )
       }
+    )
+  }
+
+  /// At both ends of the row. The buttons between them share the rest of it evenly.
+  private func setupShuffleButtons() {
+    controlStackView.insertArrangedSubview(magicShuffleButton, at: 0)
+    controlStackView.addArrangedSubview(shuffleButton)
+    for button in [previousButton, nextButton, skipBackwardButton, skipForwardButton] {
+      let width = button?.widthAnchor.constraint(equalTo: playButton.widthAnchor)
+      // the skip buttons can be hidden
+      width?.priority = .required - 1
+      width?.isActive = true
+    }
+    magicShuffleButton.addAction(UIAction { [weak self] _ in
+      self?.playerHandler?.magicShuffleButtonPushed()
+      self?.rootView?.scrollToCurrentlyPlayingRow()
+    }, for: .touchUpInside)
+    shuffleButton.addAction(UIAction { [weak self] _ in
+      self?.playerHandler?.shuffleButtonPushed()
+      self?.rootView?.scrollToCurrentlyPlayingRow()
+    }, for: .touchUpInside)
+    appDelegate.notificationHandler.register(
+      self, selector: #selector(refreshShuffleButtons), name: .suggestionsChanged, object: nil
+    )
+  }
+
+  @objc
+  private func refreshShuffleButtons() {
+    playerHandler?.refreshShuffleButtons(
+      magicShuffleButton: magicShuffleButton, shuffleButton: shuffleButton
     )
   }
 
@@ -247,6 +282,7 @@ class PlayerControlView: UIView {
     )
     playerHandler?.refreshPrevNextButtons(previousButton: previousButton, nextButton: nextButton)
     playerHandler?.refreshDisplayPlaylistButton(displayPlaylistButton: displayPlaylistButton)
+    refreshShuffleButtons()
     refreshPlayerModeChangeButton()
   }
 
@@ -501,7 +537,9 @@ extension PlayerControlView: MusicPlayable {
 
   func didArtworkChange() {}
 
-  func didShuffleChange() {}
+  func didShuffleChange() {
+    refreshShuffleButtons()
+  }
 
   func didRepeatChange() {}
 

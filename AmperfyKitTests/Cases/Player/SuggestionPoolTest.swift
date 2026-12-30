@@ -211,6 +211,25 @@ final class SuggestionPoolTest: ListeningPlayerTestCase {
     XCTAssertEqual(queuedSuggestions, ["s2", "s3", "s4"])
   }
 
+  func testNothingFits_IsToldApartFromNothingLeftToday() async throws {
+    setPool([entry("s1", ["behind": ["Nobody"]]), entry("s2", ["behind": ["No One"]])])
+    try await fetch()
+    await shuffle()
+    XCTAssertTrue(suggestions.isOn)
+    XCTAssertEqual(queuedSuggestions, [])
+    XCTAssertEqual(suggestions.magicShuffleState, .nothingFits)
+    setPool([entry("s1", ["behind": ["Nobody"]]), entry("s2")])
+    try await fetch()
+    suggestions.didSourceChange()
+    XCTAssertEqual(suggestions.magicShuffleState, .mixing)
+    // the only one that fits has had its turn
+    let today = ISO8601DateFormatter().string(from: Date())
+    setPool([entry("s1", ["behind": ["Nobody"]]), entry("s2", ["last_played": today])])
+    try await fetch()
+    await shuffle()
+    XCTAssertEqual(suggestions.magicShuffleState, .nothingForNow)
+  }
+
   func testFavorites_FitAllSuggestions() async throws {
     songs.forEach { $0.isFavorite = true }
     setPool([entry("s1", ["behind": ["Nobody"]]), entry("s2")])

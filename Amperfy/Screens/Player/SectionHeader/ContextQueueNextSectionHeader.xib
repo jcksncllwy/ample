@@ -27,7 +27,7 @@
                     <nil key="highlightedColor"/>
                 </label>
                 <stackView opaque="NO" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="bSt-Tn-Q5e" userLabel="Buttons">
-                    <rect key="frame" x="260" y="8" width="176" height="44"/>
+                    <rect key="frame" x="348" y="8" width="88" height="44"/>
                     <subviews>
                         <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" preferredBehavioralStyle="pad" translatesAutoresizingMaskIntoConstraints="NO" id="1Fx-Rh-S7C" userLabel="Auto Mix Button">
                             <rect key="frame" x="0.0" y="0.0" width="44" height="44"/>
@@ -44,34 +44,8 @@
                                 <action selector="pressedAutoplay:" destination="iN0-l3-epB" eventType="touchUpInside" id="ayb-vj-n98"/>
                             </connections>
                         </button>
-                        <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" preferredBehavioralStyle="pad" translatesAutoresizingMaskIntoConstraints="NO" id="XWC-aK-24o" userLabel="Shuffle Button">
-                            <rect key="frame" x="44.0" y="0.0" width="44" height="44"/>
-                            <constraints>
-                                <constraint firstAttribute="height" constant="44" id="MVn-FA-rXu"/>
-                                <constraint firstAttribute="width" secondItem="XWC-aK-24o" secondAttribute="height" multiplier="1:1" id="Mz8-wF-lVf"/>
-                            </constraints>
-                            <color key="tintColor" systemColor="labelColor"/>
-                            <state key="normal" title="Button"/>
-                            <buttonConfiguration key="configuration" style="gray" image="shuffle" catalog="system" cornerStyle="medium" buttonSize="small"/>
-                            <connections>
-                                <action selector="pressedShuffle:" destination="iN0-l3-epB" eventType="touchUpInside" id="r57-Uz-3sB"/>
-                            </connections>
-                        </button>
-                        <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" preferredBehavioralStyle="pad" translatesAutoresizingMaskIntoConstraints="NO" id="sGb-Tn-Q1a" userLabel="Suggestions Button">
-                            <rect key="frame" x="88.0" y="0.0" width="44" height="44"/>
-                            <constraints>
-                                <constraint firstAttribute="height" constant="44" id="sGh-Tn-Q2b"/>
-                                <constraint firstAttribute="width" secondItem="sGb-Tn-Q1a" secondAttribute="height" multiplier="1:1" id="sGw-Tn-Q3c"/>
-                            </constraints>
-                            <color key="tintColor" systemColor="labelColor"/>
-                            <state key="normal" title="Button"/>
-                            <buttonConfiguration key="configuration" style="gray" image="sparkles" catalog="system" cornerStyle="medium" buttonSize="small"/>
-                            <connections>
-                                <action selector="pressedSuggestions:" destination="iN0-l3-epB" eventType="touchUpInside" id="sGa-Tn-Q4d"/>
-                            </connections>
-                        </button>
                         <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" preferredBehavioralStyle="pad" translatesAutoresizingMaskIntoConstraints="NO" id="xI6-cK-gjl" userLabel="Repeat Button">
-                            <rect key="frame" x="132.0" y="0.0" width="44" height="44"/>
+                            <rect key="frame" x="44.0" y="0.0" width="44" height="44"/>
                             <constraints>
                                 <constraint firstAttribute="height" constant="44" id="12G-zJ-JbD"/>
                                 <constraint firstAttribute="width" secondItem="xI6-cK-gjl" secondAttribute="height" multiplier="1:1" id="vJz-AI-Hz4"/>
@@ -104,8 +78,6 @@
                 <outlet property="queueNameLabel" destination="wRZ-gF-AJQ" id="cJZ-ra-CEe"/>
                 <outlet property="repeatButton" destination="xI6-cK-gjl" id="Cx9-n5-Itg"/>
                 <outlet property="buttonsTrailingConstraint" destination="bSr-Tn-Q8h" id="oTc-Tn-Q9i"/>
-                <outlet property="suggestionsButton" destination="sGb-Tn-Q1a" id="oSb-Tn-R1j"/>
-                <outlet property="shuffleButton" destination="XWC-aK-24o" id="OYO-2R-VzU"/>
             </connections>
             <point key="canvasLocation" x="-548.79999999999995" y="-159.67016491754123"/>
         </view>
@@ -113,8 +85,6 @@
     <resources>
         <image name="infinity" catalog="system" width="128" height="63"/>
         <image name="repeat" catalog="system" width="128" height="98"/>
-        <image name="shuffle" catalog="system" width="128" height="95"/>
-        <image name="sparkles" catalog="system" width="113" height="128"/>
         <systemColor name="labelColor">
             <color white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
         </systemColor>

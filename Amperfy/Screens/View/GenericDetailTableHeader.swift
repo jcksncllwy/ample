@@ -57,6 +57,10 @@ class GenericDetailTableHeader: UIView {
   @IBOutlet
   weak var titlePlayButtonContainerHeightConstraint: NSLayoutConstraint!
 
+  @IBOutlet
+  weak var playShuffleInfoHeightConstraint: NSLayoutConstraint!
+  private static let playShuffleInfoHeight: CGFloat = 40
+
   var playShuffleInfoView: LibraryElementDetailTableHeaderView?
   var isEditing = false
 
@@ -175,11 +179,25 @@ class GenericDetailTableHeader: UIView {
     }
 
     playShuffleInfoView?.refresh()
+    refreshHeight()
+  }
+
+  /// The row with Magic Shuffle appears and disappears
+  private func refreshHeight() {
+    let height = Self.playShuffleInfoHeight + (playShuffleInfoView?.additionalHeight ?? 0)
+    guard playShuffleInfoHeightConstraint.constant != height, let tableView = config?.tableView
+    else { return }
+    playShuffleInfoHeightConstraint.constant = height
+    applyTraitCollectionChange()
+    // the table view only takes over a new height with the assignment
+    let header = tableView.tableHeaderView
+    tableView.tableHeaderView = header
   }
 
   func applyTraitCollectionChange() {
     guard let config = config else { return }
     let rootView = config.rootView
+    let additionalHeight = playShuffleInfoView?.additionalHeight ?? 0
 
     var height = (traitCollection.horizontalSizeClass == .compact) ?
       GenericDetailTableHeader.frameHeightCompact :
@@ -195,7 +213,8 @@ class GenericDetailTableHeader: UIView {
           )
       } else {
         titlePlayButtonContainerHeightConstraint.constant = Self
-          .titlePlayButtonContainerHeightCompact
+          .titlePlayButtonContainerHeightCompact + additionalHeight
+        height += additionalHeight
       }
     }
     if config.descriptionText != nil {

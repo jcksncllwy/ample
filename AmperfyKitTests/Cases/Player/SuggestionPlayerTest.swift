@@ -303,6 +303,83 @@ class SuggestionPlayerTest: XCTestCase {
     checkQueues()
   }
 
+  func testSwitchingTenTimes_KeepsOrderSongAndPosition() {
+    shufflePlain()
+    for _ in 0 ..< 5 { player.playNext() }
+    let before = allIds
+    let current = player.currentlyPlaying
+    let starts = userStatisticsPlayCount
+    for round in 1 ... 10 {
+      suggestions.setOn(!suggestions.isOn)
+      XCTAssertEqual(suggestions.isOn, round % 2 == 1)
+      XCTAssertEqual(suggestions.magicShuffleState, round % 2 == 1 ? .mixing : .off)
+      XCTAssertTrue(player.isShuffle)
+      XCTAssertEqual(player.currentlyPlaying, current)
+      XCTAssertEqual(allIds.filter { !isSuggested($0) }, before)
+      XCTAssertEqual(upcomingSuggestions.isEmpty, round % 2 == 0)
+      checkQueues()
+    }
+    XCTAssertEqual(allIds, before)
+    // the song has not been started again
+    XCTAssertEqual(userStatisticsPlayCount, starts)
+  }
+
+  private var userStatisticsPlayCount: Int { player.currentlyPlaying?.playCount ?? -1 }
+
+  func testState_WithoutAnythingToMixIn() {
+    XCTAssertEqual(suggestions.magicShuffleState, .off)
+    playlist.removeAllItems()
+    startWithSuggestions()
+    XCTAssertEqual(suggestions.magicShuffleState, .nothingForNow)
+  }
+
+  func testState_AllHadTheirTurnToday() {
+    suggested.forEach { $0.lastTimePlayed = Date() }
+    startWithSuggestions()
+    XCTAssertEqual(suggestions.magicShuffleState, .nothingForNow)
+  }
+
+  func testEmptyQueueAndEmptyList() {
+    XCTAssertFalse(suggestions.isAvailable)
+    suggestions.setOn(true)
+    XCTAssertFalse(suggestions.isOn)
+    startWithSuggestions([])
+    XCTAssertFalse(suggestions.isOn)
+    XCTAssertEqual(suggestions.magicShuffleState, .off)
+  }
+
+  func testRadioAndPodcast_AreNotAvailable() {
+    startWithSuggestions()
+    XCTAssertTrue(suggestions.isAvailable)
+    let radio = library.createRadio(account: account)
+    radio.id = "r1"
+    player.play(context: PlayContext(name: "Radios", playables: [radio]))
+    XCTAssertFalse(suggestions.isAvailable)
+    suggestions.setOn(true)
+    XCTAssertFalse(suggestions.isOn)
+    startWithSuggestions()
+    player.setPlayerMode(.podcast)
+    XCTAssertFalse(suggestions.isAvailable)
+    XCTAssertEqual(suggestions.magicShuffleState, .off)
+    player.setPlayerMode(.music)
+    XCTAssertTrue(suggestions.isAvailable)
+    XCTAssertEqual(suggestions.magicShuffleState, .mixing)
+  }
+
+  func testPlaylists_From15SongsOn_ButNotTheSuggestions() {
+    let short = createPlaylist("Short", id: "p14", songs: Array(favorites.prefix(14)))
+    let long = createPlaylist("Long", id: "p15", songs: Array(favorites.prefix(15)))
+    XCTAssertFalse(suggestions.isAvailable(for: short))
+    XCTAssertTrue(suggestions.isAvailable(for: long))
+    XCTAssertFalse(suggestions.isAvailable(for: playlist))
+    // another list with the suggestions
+    chosenPlaylistId = "p15"
+    XCTAssertFalse(suggestions.isAvailable(for: long))
+    XCTAssertFalse(suggestions.isAvailable(for: playlist))
+    chosenPlaylistId = ""
+    XCTAssertFalse(suggestions.isAvailable(for: long))
+  }
+
   // MARK: Plain shuffle
 
   func testPlainShuffle_NeverHasSuggestions_BeforeAndAfter() {
@@ -343,6 +420,8 @@ class SuggestionPlayerTest: XCTestCase {
   func testShufflingTheSuggestionsThemselves() {
     player.playShuffled(context: PlayContext(containable: playlist))
     XCTAssertEqual(Set(allIds).count, 60)
+    // nothing to mix in
+    XCTAssertFalse(suggestions.isAvailable)
     player.toggleShuffle()
     player.toggleShuffle()
     XCTAssertEqual(Set(allIds).count, 60)

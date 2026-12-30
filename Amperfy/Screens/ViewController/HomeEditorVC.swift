@@ -22,22 +22,47 @@
 import AmperfyKit
 import UIKit
 
+// MARK: - HomeEditorItem
+
+enum HomeEditorItem: Hashable, Sendable {
+  /// The button at the top of Home. It can be hidden, but not moved.
+  case magicShuffle
+  case section(HomeSection)
+
+  var section: HomeSection? {
+    if case let .section(section) = self { return section }
+    return nil
+  }
+}
+
 // MARK: - HomeEditorVC
 
 /// One list with all home sections: the checkbox on the left (tap on the row) toggles the visibility,
 /// the handle on the right reorders the row (works with touch and mouse on all platforms).
 /// Rows stay where the user put them, also hidden ones.
 final class HomeEditorVC: UICollectionViewController {
-  private let editor: ReorderableListEditor<HomeSection>
-  private let onDone: (_ order: [HomeSection], _ visible: [HomeSection]) -> ()
-  private var diffableDataSource: UICollectionViewDiffableDataSource<Int, HomeSection>!
+  typealias DoneCallback = (
+    _ order: [HomeSection], _ visible: [HomeSection], _ isMagicShuffleVisible: Bool?
+  )
+    -> ()
+
+  private let editor: ReorderableListEditor<HomeEditorItem>
+  /// Nil while there are no suggestions, and no button
+  private var isMagicShuffleVisible: Bool?
+  private let onDone: DoneCallback
+  private var diffableDataSource: UICollectionViewDiffableDataSource<Int, HomeEditorItem>!
 
   init(
     order: [HomeSection],
     visible: [HomeSection],
-    onDone: @escaping (_ order: [HomeSection], _ visible: [HomeSection]) -> ()
+    isMagicShuffleVisible: Bool?,
+    onDone: @escaping DoneCallback
   ) {
-    self.editor = ReorderableListEditor(items: order, checkedItems: Set(visible))
+    self.editor = ReorderableListEditor(
+      items: order.map { .section($0) },
+      checkedItems: Set(visible.map { .section($0) })
+    )
+    self.isMagicShuffleVisible = isMagicShuffleVisible
     self.onDone = onDone
     super.init(collectionViewLayout: UICollectionViewCompositionalLayout { _, environment in
       let config = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
@@ -62,7 +87,11 @@ final class HomeEditorVC: UICollectionViewController {
 
   @objc
   private func doneTapped() {
-    onDone(editor.items, editor.orderedCheckedItems)
+    onDone(
+      editor.items.compactMap { $0.section },
+      editor.orderedCheckedItems.compactMap { $0.section },
+      isMagicShuffleVisible
+    )
     if navigationController?.viewControllers.first === self {
       dismiss(animated: true)
     } else {
@@ -71,32 +100,35 @@ final class HomeEditorVC: UICollectionViewController {
   }
 
   private func configureDataSource() {
-    let registration = UICollectionView.CellRegistration<UICollectionViewListCell, HomeSection> {
-      [weak self] cell, _, section in
+    let registration = UICollectionView.CellRegistration<UICollectionViewListCell, HomeEditorItem> {
+      [weak self] cell, _, item in
       guard let self else { return }
       var content = cell.defaultContentConfiguration()
-      content.text = section.title
+      content.text = item.section?.title ?? AppDelegate.magicShuffleName
       // taller rows for a larger hit target
       content.directionalLayoutMargins.top = 12
       content.directionalLayoutMargins.bottom = 12
       cell.contentConfiguration = content
-      cell.accessories = editor.editingAccessories(for: section)
+      cell.accessories = item == .magicShuffle ? [.customView(
+        configuration: isMagicShuffleVisible ?? false ? .createIsSelected() : .createUnSelected()
+      )] : editor.editingAccessories(for: item)
     }
-    diffableDataSource = UICollectionViewDiffableDataSource<Int, HomeSection>(
+    diffableDataSource = UICollectionViewDiffableDataSource<Int, HomeEditorItem>(
       collectionView: collectionView
-    ) { collectionView, indexPath, section in
+    ) { collectionView, indexPath, item in
       collectionView.dequeueConfiguredReusableCell(
         using: registration,
         for: indexPath,
-        item: section
+        item: item
       )
     }
     editor.installReordering(on: diffableDataSource, collectionView: collectionView)
   }
 
   private func applySnapshot() {
-    var snapshot = NSDiffableDataSourceSnapshot<Int, HomeSection>()
+    var snapshot = NSDiffableDataSourceSnapshot<Int, HomeEditorItem>()
     snapshot.appendSections([0])
+    if isMagicShuffleVisible != nil { snapshot.appendItems([.magicShuffle], toSection: 0) }
     snapshot.appendItems(editor.items, toSection: 0)
     diffableDataSource.apply(snapshot, animatingDifferences: false)
   }
@@ -118,7 +150,24 @@ extension HomeEditorVC {
     didSelectItemAt indexPath: IndexPath
   ) {
     collectionView.deselectItem(at: indexPath, animated: true)
-    guard let section = diffableDataSource.itemIdentifier(for: indexPath) else { return }
-    editor.toggle(section, in: diffableDataSource)
+    guard let item = diffableDataSource.itemIdentifier(for: indexPath) else { return }
+    if item == .magicShuffle {
+      isMagicShuffleVisible?.toggle()
+      var snapshot = diffableDataSource.snapshot()
+      snapshot.reconfigureItems([item])
+      diffableDataSource.apply(snapshot, animatingDifferences: false)
+    } else {
+      editor.toggle(item, in: diffableDataSource)
+    }
+  }
+
+  override func collectionView(
+    _ collectionView: UICollectionView,
+    targetIndexPathForMoveOfItemFromOriginalIndexPath originalIndexPath: IndexPath,
+    atCurrentIndexPath currentIndexPath: IndexPath,
+    toProposedIndexPath proposedIndexPath: IndexPath
+  )
+    -> IndexPath {
+    editor.targetIndexPath(forProposed: proposedIndexPath, in: diffableDataSource)
   }
 }

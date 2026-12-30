@@ -45,6 +45,19 @@ public struct SuggestionRemoval {
   public var isUndoPossible: Bool { oldRating != nil || index != nil }
 }
 
+// MARK: - MagicShuffleState
+
+/// Magic Shuffle is shuffle with suggestions
+public enum MagicShuffleState: Equatable, Sendable {
+  case off
+  /// Suggestions are coming up
+  case mixing
+  /// There are suggestions, but none has an artist of the list behind it
+  case nothingFits
+  /// All have had their turn today, are not on the device, or there are none
+  case nothingForNow
+}
+
 // MARK: - QueueSuggestions
 
 /// Adds suggested songs to the shuffled queue and knows which songs of the queue are suggestions
@@ -173,11 +186,27 @@ public final class QueueSuggestions {
 
   /// Whether the current queue can have suggestions
   public var isAvailable: Bool {
-    guard let account = queueAccount else { return false }
+    guard !state.isSuggestionList, let account = queueAccount else { return false }
     return isAvailable(for: account)
   }
 
+  /// Whether a playlist offers a Magic Shuffle. The suggestions themselves don't.
+  public func isAvailable(for playlist: Playlist) -> Bool {
+    guard let account = playlist.account, isAvailable(for: account),
+          playlist.songCount >= SuggestionRules.minPlaylistSongs else { return false }
+    return playlist.id != getPlaylistId(for: account) &&
+      playlist.name != SuggestionRules.defaultPlaylistName
+  }
+
   public var isOn: Bool { state.isOn }
+
+  public var magicShuffleState: MagicShuffleState {
+    guard state.isOn, let account = queueAccount else { return .off }
+    if hasUpcomingSuggestions { return .mixing }
+    let known = source.getSuggestions(for: account)
+    guard !known.isEmpty else { return .nothingForNow }
+    return known.contains(where: createFitCheck()) ? .nothingForNow : .nothingFits
+  }
 
   /// Nil if the song is not in the queue as a suggestion. With a heart it is a favorite like any
   /// other.

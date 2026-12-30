@@ -416,9 +416,9 @@ extension SettingsSearchEntry {
     ),
     .init(
       page: .player,
-      title: "Suggestions",
-      sectionText: "Shuffle can mix in the songs of this playlist. They are marked with a sparkle and stay out of all other shuffles unless they are favorites. A playlist named “Suggested” is used automatically.",
-      keywords: "suggest recommendations recommended discover new music random"
+      title: "Magic Shuffle",
+      sectionText: "Magic Shuffle mixes the songs of this playlist into a shuffle. They are marked with a sparkle and stay out of all other shuffles unless they are favorites. A playlist named “Suggested” is used automatically.",
+      keywords: "smart shuffle sparkle suggestions suggested suggest recommendations recommended discover new music random"
     ),
     .init(
       page: .player,

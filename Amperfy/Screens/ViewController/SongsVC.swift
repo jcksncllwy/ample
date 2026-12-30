@@ -71,7 +71,7 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
       player: appDelegate.player,
       isInfoAlwaysHidden: false,
       shuffleContextCb: handleHeaderShuffle,
-      isSuggestionsAvailableCb: { [weak self] in
+      isMagicShuffleOfferedCb: { [weak self] in
         guard let self, displayFilter == .favorites else { return false }
         return appDelegate.player.suggestions?.isAvailable(for: account) ?? false
       }

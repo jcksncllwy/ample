@@ -36,8 +36,8 @@ struct PlayShuffleInfoConfiguration {
   var isShuffleOnContextNeccessary: Bool = true
   var shuffleContextCb: GetPlayContextCallback?
   var isEmbeddedInOtherView: Bool = false
-  /// Adds a row with "Shuffle with suggestions" while this returns true
-  var isSuggestionsAvailableCb: (() -> Bool)?
+  /// Adds a row with "Magic Shuffle" while this returns true
+  var isMagicShuffleOfferedCb: (() -> Bool)?
 }
 
 // MARK: - LibraryElementDetailTableHeaderView
@@ -57,11 +57,13 @@ class LibraryElementDetailTableHeaderView: UIView {
 
   private var config: PlayShuffleInfoConfiguration?
 
-  private static let suggestionsRowHeight: CGFloat = 44
-  private static let suggestionsRowSpacing: CGFloat = 10
-  private var suggestionsButton: UIButton?
-  private var isSuggestionsButtonShown: Bool {
-    config?.isSuggestionsAvailableCb?() ?? false
+  private static let magicShuffleHeight: CGFloat = 48
+  private static let magicShuffleSpacing: CGFloat = 10
+  private var magicShuffleButton: MagicShuffleButton?
+  private var isMagicShuffleOffered: Bool { config?.isMagicShuffleOfferedCb?() ?? false }
+  /// What the row with Magic Shuffle adds to the height, 0 without it
+  var additionalHeight: CGFloat {
+    isMagicShuffleOffered ? Self.magicShuffleHeight + Self.magicShuffleSpacing : 0
   }
 
   required init?(coder aDecoder: NSCoder) {
@@ -128,20 +130,19 @@ class LibraryElementDetailTableHeaderView: UIView {
     infoContainerView.isHidden = config
       .isInfoAlwaysHidden || (traitCollection.horizontalSizeClass == .compact)
     infoLabel.text = config.infoCB?() ?? ""
-    refreshSuggestionsButton()
+    refreshMagicShuffleButton()
   }
 
   /// The row appears and disappears with the suggestions
-  private func refreshSuggestionsButton() {
-    let isShown = isSuggestionsButtonShown
-    if isShown, suggestionsButton == nil { createSuggestionsButton() }
-    suggestionsButton?.isHidden = !isShown
-    suggestionsButton?.isEnabled = playShuffledButton.isEnabled
+  private func refreshMagicShuffleButton() {
+    let isShown = isMagicShuffleOffered
+    if isShown, magicShuffleButton == nil { createMagicShuffleButton() }
+    magicShuffleButton?.isHidden = !isShown
+    magicShuffleButton?.isEnabled = playShuffledButton.isEnabled
     guard let tableView = superview?.superview as? UITableView,
           let header = tableView.tableHeaderView, header === superview
     else { return }
-    let height = Self.frameHeight +
-      (isShown ? Self.suggestionsRowHeight + Self.suggestionsRowSpacing : 0)
+    let height = Self.frameHeight + additionalHeight
     guard header.frame.height != height else { return }
     header.frame.size.height = height
     frame.size.height = height
@@ -149,41 +150,26 @@ class LibraryElementDetailTableHeaderView: UIView {
     tableView.tableHeaderView = header
   }
 
-  private func createSuggestionsButton() {
+  private func createMagicShuffleButton() {
     guard let buttonRow = infoContainerView.superview?.superview else { return }
-    var config = UIButton.Configuration.plain()
-    config.image = .suggestions
-    config.imagePadding = 8
-    config.title = "Shuffle with suggestions"
-    config.titleLineBreakMode = .byTruncatingTail
-    config.background.backgroundColor = .secondarySystemFill
-    config.background.cornerRadius = 10
-    config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
-      var outgoing = incoming
-      outgoing.font = .systemFont(ofSize: 17)
-      return outgoing
-    }
-    let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
-      self?.shuffleWithSuggestions()
-    })
+    let button = MagicShuffleButton { [weak self] in self?.startMagicShuffle() }
     button.translatesAutoresizingMaskIntoConstraints = false
     addSubview(button)
     NSLayoutConstraint.activate([
       button.topAnchor.constraint(
-        equalTo: buttonRow.bottomAnchor, constant: Self.suggestionsRowSpacing
+        equalTo: buttonRow.bottomAnchor, constant: Self.magicShuffleSpacing
       ),
       button.leadingAnchor.constraint(equalTo: buttonRow.leadingAnchor),
       button.trailingAnchor.constraint(equalTo: buttonRow.trailingAnchor),
-      button.heightAnchor.constraint(equalToConstant: Self.suggestionsRowHeight),
+      button.heightAnchor.constraint(equalToConstant: Self.magicShuffleHeight),
     ])
-    suggestionsButton = button
+    magicShuffleButton = button
   }
 
-  private func shuffleWithSuggestions() {
+  private func startMagicShuffle() {
     guard let config, let context = config.shuffleContextCb?() ?? config.playContextCb?()
     else { return }
-    Haptics.success.vibrate(isHapticsEnabled: appDelegate.storage.settings.user.isHapticsEnabled)
-    config.player.playShuffledWithSuggestions(context: context)
+    appDelegate.startMagicShuffle(context: context)
   }
 
   @IBAction
@@ -240,12 +226,12 @@ class LibraryElementDetailTableHeaderView: UIView {
     playAllButton.isEnabled = true
     playShuffledButton.isEnabled = !(config?.isShuffleOnContextNeccessary ?? true) || appDelegate
       .storage.settings.user.isPlayerShuffleButtonEnabled
-    suggestionsButton?.isEnabled = playShuffledButton.isEnabled
+    magicShuffleButton?.isEnabled = playShuffledButton.isEnabled
   }
 
   func deactivate() {
     playAllButton.isEnabled = false
     playShuffledButton.isEnabled = false
-    suggestionsButton?.isEnabled = false
+    magicShuffleButton?.isEnabled = false
   }
 }

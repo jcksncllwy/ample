@@ -20,7 +20,7 @@ import Foundation
 
 // MARK: - SuggestionRules
 
-/// All numbers that shape a shuffle with suggestions
+/// All numbers that shape a Magic Shuffle
 enum SuggestionRules {
   /// Songs between two suggestions, about one suggestion in four songs
   static let songsBetween = 2 ... 4
@@ -32,6 +32,8 @@ enum SuggestionRules {
   static let refreshInterval: TimeInterval = 5 * 60
   /// The source is called this by default
   static let defaultPlaylistName = "Suggested"
+  /// Shorter playlists don't offer a Magic Shuffle
+  static let minPlaylistSongs = 15
 }
 
 // MARK: - SuggestionCandidate
