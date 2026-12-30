@@ -273,6 +273,14 @@ public class PlayQueueHandler {
     return removed
   }
 
+  /// Puts the upcoming songs into another order. The user queue and the other order stay as they are.
+  /// `order`: for each new place, the current index of the song. Returns whether it has changed.
+  @discardableResult
+  func reorderUpcoming(_ order: [Int]) -> Bool {
+    guard order.count == nextQueueCount else { return false }
+    return activeQueue.reorder(from: currentIndex + 1, order: order)
+  }
+
   func insertUserQueue(playables: [AbstractPlayable]) {
     playerQueues.insertUserQueue(playables: playables)
     if playerQueues.contextQueue.songCount == 0 {

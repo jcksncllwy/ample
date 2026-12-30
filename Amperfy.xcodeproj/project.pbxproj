@@ -229,6 +229,12 @@
 		A0AA2003E3D7641B29FCE34C /* ListeningReportsTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA20039FBF0244063C1B98 /* ListeningReportsTest.swift */; };
 		A0AA10012F10000000000006 /* AutoplaySongPickerTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10012F10000000000005 /* AutoplaySongPickerTest.swift */; };
 		A0AA10022F10000000000008 /* SuggestionWeaverTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000007 /* SuggestionWeaverTest.swift */; };
+		A0AA3003400B3766DA90CC76 /* VibeSteeringTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA30039803364A371F6399 /* VibeSteeringTest.swift */; };
+		A0AA30034A949F8E29EEDC71 /* steer-cases.json in Resources */ = {isa = PBXBuildFile; fileRef = A0AA30037B39DC8861337EE7 /* steer-cases.json */; };
+		A0AA3003F8AAD31CF6EF3753 /* VibeSessionTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA30031EFAAA7642B601C5 /* VibeSessionTest.swift */; };
+		A0AA3003F5E3645C5A72F66B /* VibeQueueTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA30034849E899950D0964 /* VibeQueueTest.swift */; };
+		A0AA30030CB2BF7772FFA2C7 /* QueueReorderingTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA3003C7BE779C3CE3A342 /* QueueReorderingTest.swift */; };
+		A0AA30036D0752A49E0FD6C6 /* SoundsStoreTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA30039DED5EFEFBB51BB2 /* SoundsStoreTest.swift */; };
 		50BE5D572850F4F600156FC6 /* album_missing_artistId.xml in Resources */ = {isa = PBXBuildFile; fileRef = 50ED2B9227BB932700331BF7 /* album_missing_artistId.xml */; };
 		50BE5D582850F4F600156FC6 /* artist_example_1.xml in Resources */ = {isa = PBXBuildFile; fileRef = 50AB92C526661F5800DCE45C /* artist_example_1.xml */; };
 		50BE5D592850F4F600156FC6 /* album_multidisc_example_1.xml in Resources */ = {isa = PBXBuildFile; fileRef = 5067E371278C1DC900807A78 /* album_multidisc_example_1.xml */; };
@@ -468,6 +474,8 @@
 		A0AA20032FB5E3F5EC24D168 /* SongReactions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200385D3662BBF400F67 /* SongReactions.swift */; };
 		A0AA2003AABFE79A84311E88 /* PoolSuggestionSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200322070C9BC0188466 /* PoolSuggestionSource.swift */; };
 		A0AA2003CB7B6DDA5F443F99 /* SuggestionPool.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200338EA3573CB362FBF /* SuggestionPool.swift */; };
+		A0AA3003FA53729A4C0F01D7 /* SongSounds.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA3003F96B3737425735A2 /* SongSounds.swift */; };
+		A0AA3003B95C4B56ADDA4F3F /* SoundsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA30034392EC0C0858647C /* SoundsStore.swift */; };
 		A0AA20034DBE83E6E432D220 /* FavoriteUploader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA2003595201441A458A54 /* FavoriteUploader.swift */; };
 		A0AA20034A7DCE0F9C26AE49 /* ListeningReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA2003F44E14BCF81D5546 /* ListeningReporter.swift */; };
 		A0AA2003A5CDABEECC357196 /* ListeningReports.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA20038AC74860D0D0FC66 /* ListeningReports.swift */; };
@@ -475,6 +483,9 @@
 		A0AA2003B1A05B24321A85DA /* ListeningEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200302B8140CC6A5D6AF /* ListeningEvent.swift */; };
 		A0AA10022F10000000000004 /* SuggestionSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000003 /* SuggestionSource.swift */; };
 		A0AA10022F10000000000002 /* SuggestionWeaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000001 /* SuggestionWeaver.swift */; };
+		A0AA30032506658F198C1A57 /* VibeSteering.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA3003C68BE0AB2BB9105E /* VibeSteering.swift */; };
+		A0AA3003E13132024C3DBDAF /* VibeSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA3003147244174264E2C5 /* VibeSession.swift */; };
+		A0AA300394CAFC331BA0C3B2 /* VibeQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA3003C93664F2D030787A /* VibeQueue.swift */; };
 		50C9D6D9284FAB88007F18D0 /* EmbeddedArtworkExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50048F962759186A0087EDFB /* EmbeddedArtworkExtractor.swift */; };
 		50C9D6DB284FAB88007F18D0 /* AudioSessionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501171332756A73000B7C08D /* AudioSessionHandler.swift */; };
 		50C9D6DC284FAB88007F18D0 /* RemoteCommandCenterHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501171312756778300B7C08D /* RemoteCommandCenterHandler.swift */; };
@@ -701,6 +712,8 @@
 		A0AA200385D3662BBF400F67 /* SongReactions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongReactions.swift; sourceTree = "<group>"; };
 		A0AA200322070C9BC0188466 /* PoolSuggestionSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoolSuggestionSource.swift; sourceTree = "<group>"; };
 		A0AA200338EA3573CB362FBF /* SuggestionPool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionPool.swift; sourceTree = "<group>"; };
+		A0AA3003F96B3737425735A2 /* SongSounds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongSounds.swift; sourceTree = "<group>"; };
+		A0AA30034392EC0C0858647C /* SoundsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundsStore.swift; sourceTree = "<group>"; };
 		A0AA2003595201441A458A54 /* FavoriteUploader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteUploader.swift; sourceTree = "<group>"; };
 		A0AA2003F44E14BCF81D5546 /* ListeningReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningReporter.swift; sourceTree = "<group>"; };
 		A0AA20038AC74860D0D0FC66 /* ListeningReports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningReports.swift; sourceTree = "<group>"; };
@@ -708,6 +721,9 @@
 		A0AA200302B8140CC6A5D6AF /* ListeningEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningEvent.swift; sourceTree = "<group>"; };
 		A0AA10022F10000000000003 /* SuggestionSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionSource.swift; sourceTree = "<group>"; };
 		A0AA10022F10000000000001 /* SuggestionWeaver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionWeaver.swift; sourceTree = "<group>"; };
+		A0AA3003C68BE0AB2BB9105E /* VibeSteering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeSteering.swift; sourceTree = "<group>"; };
+		A0AA3003147244174264E2C5 /* VibeSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeSession.swift; sourceTree = "<group>"; };
+		A0AA3003C93664F2D030787A /* VibeQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeQueue.swift; sourceTree = "<group>"; };
 		5011712B2744FDD700B7C08D /* PlayQueueHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayQueueHandler.swift; sourceTree = "<group>"; };
 		5011712D27453D1300B7C08D /* PlayQueueHandlerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayQueueHandlerTest.swift; sourceTree = "<group>"; };
 		A0AA10012F10000000000007 /* AutoplayPlayerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoplayPlayerTest.swift; sourceTree = "<group>"; };
@@ -718,6 +734,12 @@
 		A0AA20039FBF0244063C1B98 /* ListeningReportsTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningReportsTest.swift; sourceTree = "<group>"; };
 		A0AA10012F10000000000005 /* AutoplaySongPickerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoplaySongPickerTest.swift; sourceTree = "<group>"; };
 		A0AA10022F10000000000007 /* SuggestionWeaverTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionWeaverTest.swift; sourceTree = "<group>"; };
+		A0AA30039803364A371F6399 /* VibeSteeringTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeSteeringTest.swift; sourceTree = "<group>"; };
+		A0AA30037B39DC8861337EE7 /* steer-cases.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "steer-cases.json"; sourceTree = "<group>"; };
+		A0AA30031EFAAA7642B601C5 /* VibeSessionTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeSessionTest.swift; sourceTree = "<group>"; };
+		A0AA30034849E899950D0964 /* VibeQueueTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeQueueTest.swift; sourceTree = "<group>"; };
+		A0AA3003C7BE779C3CE3A342 /* QueueReorderingTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueReorderingTest.swift; sourceTree = "<group>"; };
+		A0AA30039DED5EFEFBB51BB2 /* SoundsStoreTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundsStoreTest.swift; sourceTree = "<group>"; };
 		5011712F27565B2A00B7C08D /* PlayerFacade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerFacade.swift; sourceTree = "<group>"; };
 		501171312756778300B7C08D /* RemoteCommandCenterHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCommandCenterHandler.swift; sourceTree = "<group>"; };
 		501171332756A73000B7C08D /* AudioSessionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionHandler.swift; sourceTree = "<group>"; };
@@ -1750,6 +1772,12 @@
 				A0AA20039FBF0244063C1B98 /* ListeningReportsTest.swift */,
 				A0AA10012F10000000000005 /* AutoplaySongPickerTest.swift */,
 				A0AA10022F10000000000007 /* SuggestionWeaverTest.swift */,
+				A0AA30039803364A371F6399 /* VibeSteeringTest.swift */,
+				A0AA30037B39DC8861337EE7 /* steer-cases.json */,
+				A0AA30031EFAAA7642B601C5 /* VibeSessionTest.swift */,
+				A0AA30034849E899950D0964 /* VibeQueueTest.swift */,
+				A0AA3003C7BE779C3CE3A342 /* QueueReorderingTest.swift */,
+				A0AA30039DED5EFEFBB51BB2 /* SoundsStoreTest.swift */,
 			);
 			path = Player;
 			sourceTree = "<group>";
@@ -2346,6 +2374,8 @@
 				A0AA200385D3662BBF400F67 /* SongReactions.swift */,
 				A0AA200322070C9BC0188466 /* PoolSuggestionSource.swift */,
 				A0AA200338EA3573CB362FBF /* SuggestionPool.swift */,
+				A0AA3003F96B3737425735A2 /* SongSounds.swift */,
+				A0AA30034392EC0C0858647C /* SoundsStore.swift */,
 			);
 			path = Listening;
 			sourceTree = "<group>";
@@ -2364,6 +2394,9 @@
 				A0AA10022F10000000000005 /* QueueSuggestions.swift */,
 				A0AA10022F10000000000003 /* SuggestionSource.swift */,
 				A0AA10022F10000000000001 /* SuggestionWeaver.swift */,
+				A0AA3003C68BE0AB2BB9105E /* VibeSteering.swift */,
+				A0AA3003147244174264E2C5 /* VibeSession.swift */,
+				A0AA3003C93664F2D030787A /* VibeQueue.swift */,
 				5011712B2744FDD700B7C08D /* PlayQueueHandler.swift */,
 				501171312756778300B7C08D /* RemoteCommandCenterHandler.swift */,
 				501171352756A8E100B7C08D /* NowPlayingInfoCenterHandler.swift */,
@@ -2608,6 +2641,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A0AA30034A949F8E29EEDC71 /* steer-cases.json in Resources */,
 				50BE5D632850F4F600156FC6 /* album_example_2.xml in Resources */,
 				50AE79BA2C1F69A00085CBB3 /* OpenSubsonicExtensions_example_1.xml in Resources */,
 				50BE5D7D2850F50700156FC6 /* catalogs.xml in Resources */,
@@ -3026,6 +3060,8 @@
 				A0AA20032FB5E3F5EC24D168 /* SongReactions.swift in Sources */,
 				A0AA2003AABFE79A84311E88 /* PoolSuggestionSource.swift in Sources */,
 				A0AA2003CB7B6DDA5F443F99 /* SuggestionPool.swift in Sources */,
+				A0AA3003FA53729A4C0F01D7 /* SongSounds.swift in Sources */,
+				A0AA3003B95C4B56ADDA4F3F /* SoundsStore.swift in Sources */,
 				A0AA20034DBE83E6E432D220 /* FavoriteUploader.swift in Sources */,
 				A0AA20034A7DCE0F9C26AE49 /* ListeningReporter.swift in Sources */,
 				A0AA2003A5CDABEECC357196 /* ListeningReports.swift in Sources */,
@@ -3033,6 +3069,9 @@
 				A0AA2003B1A05B24321A85DA /* ListeningEvent.swift in Sources */,
 				A0AA10022F10000000000004 /* SuggestionSource.swift in Sources */,
 				A0AA10022F10000000000002 /* SuggestionWeaver.swift in Sources */,
+				A0AA30032506658F198C1A57 /* VibeSteering.swift in Sources */,
+				A0AA3003E13132024C3DBDAF /* VibeSession.swift in Sources */,
+				A0AA300394CAFC331BA0C3B2 /* VibeQueue.swift in Sources */,
 				50C9D6C5284FAB0C007F18D0 /* Utilities.swift in Sources */,
 				50C9D6B6284FAA87007F18D0 /* PodcastEpisode.swift in Sources */,
 				50C9D65D284FAA0B007F18D0 /* PlaylistParserDelegate.swift in Sources */,
@@ -3162,6 +3201,11 @@
 				A0AA2003E3D7641B29FCE34C /* ListeningReportsTest.swift in Sources */,
 				A0AA10012F10000000000006 /* AutoplaySongPickerTest.swift in Sources */,
 				A0AA10022F10000000000008 /* SuggestionWeaverTest.swift in Sources */,
+				A0AA3003400B3766DA90CC76 /* VibeSteeringTest.swift in Sources */,
+				A0AA3003F8AAD31CF6EF3753 /* VibeSessionTest.swift in Sources */,
+				A0AA3003F5E3645C5A72F66B /* VibeQueueTest.swift in Sources */,
+				A0AA30030CB2BF7772FFA2C7 /* QueueReorderingTest.swift in Sources */,
+				A0AA30036D0752A49E0FD6C6 /* SoundsStoreTest.swift in Sources */,
 				50BE5D4A2850F4C900156FC6 /* SongTest.swift in Sources */,
 				3E259BB6C3BA5E7278C240AF /* DownloadTest.swift in Sources */,
 				907A960F28CAA324B82D4903 /* SongsFetchedResultsControllerTest.swift in Sources */,

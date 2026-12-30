@@ -526,6 +526,35 @@ public class Playlist: Identifyable {
     library.saveContext()
   }
 
+  /// Puts the songs from `start` on into another order. What is in front of them stays.
+  /// - Parameter order: for each new place, where the song is now, counted from `start`. Anything
+  ///   but every index exactly once changes nothing: no song may get lost or come twice.
+  /// - Returns: whether something has changed
+  @discardableResult
+  func reorder(from start: Int, order: [Int]) -> Bool {
+    let items = managedObject.items
+    guard start >= 0, start + order.count == items.count,
+          order != Array(order.indices) else { return false }
+    var isTaken = [Bool](repeating: false, count: order.count)
+    for index in order {
+      guard isTaken.indices.contains(index), !isTaken[index] else { return false }
+      isTaken[index] = true
+    }
+    let upcoming = items[start...]
+    // The numbers stay in their places and get other songs. So only the songs between the first
+    // and the last change are written.
+    let numbers = upcoming.map { $0.order }
+    let sorted = order.map { upcoming[start + $0] }
+    for (item, number) in zip(sorted, numbers) where item.order != number { item.order = number }
+    // The Core Data setter expects NSOrderedSet, despite the Swift Array getter
+    managedObject.setValue(
+      NSOrderedSet(array: items[..<start] + sorted), forKey: #keyPath(PlaylistMO.items)
+    )
+    updateChangeDate()
+    library.saveContext()
+    return true
+  }
+
   public func updateChangeDate() {
     changeDate = Date()
   }
