@@ -170,9 +170,11 @@ struct ArtworkSettingsView: View {
           NavigationLink(value: Destination.download) {
             Text("Artwork Download Settings")
           }
+          .settingsSearchTarget("Artwork Download Settings")
           NavigationLink(value: Destination.display) {
             Text("Artwork Display Settings")
           }
+          .settingsSearchTarget("Artwork Display Settings")
         }
       }
     }

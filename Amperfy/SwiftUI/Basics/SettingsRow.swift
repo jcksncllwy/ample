@@ -48,6 +48,12 @@ struct SettingsRow<Content: View>: View {
   }
 
   var body: some View {
+    row
+      .settingsSearchTarget(title)
+  }
+
+  @ViewBuilder
+  private var row: some View {
     if orientation == .horizontal {
       HStack {
         if let title {
@@ -127,5 +133,6 @@ struct SettingsButtonRow: View {
     Button(action: action) {
       Text(title)
     }.foregroundColor(actionType.foregroundColor)
+      .settingsSearchTarget(title)
   }
 }

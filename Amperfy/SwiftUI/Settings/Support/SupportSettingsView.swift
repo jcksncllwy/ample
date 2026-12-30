@@ -70,12 +70,14 @@ struct SupportSettingsView: View {
           ) {
             Text("Export log")
           }
+          .settingsSearchTarget("Export log")
         }
 
         SettingsSection {
           NavigationLink(value: Destination.eventLog) {
             Text("Event Log")
           }
+          .settingsSearchTarget("Event Log")
         }
       }
       .sheet(isPresented: $isShowingMailView) {

@@ -27,6 +27,13 @@ import SwiftUI
 struct SettingsView: View {
   @EnvironmentObject
   private var settings: Settings
+  @State
+  private var searchText = ""
+  @State
+  private var isSearchPresented = false
+  /// Setting on this screen that was picked in the search
+  @State
+  private var searchTarget: String?
 
   func screenLockPreventionOffPressed() {
     settings.screenLockPreventionPreference = .never
@@ -122,7 +129,7 @@ struct SettingsView: View {
       .navigationBarTitleDisplayMode(.inline)
     #else
       NavigationStack {
-        list
+        searchableList(list)
           .navigationTitle("Settings")
           // All pushes in this stack must be value based. Mixing view based links
           // (NavigationLink(destination:)) with the value based links of the sub pages
@@ -130,9 +137,41 @@ struct SettingsView: View {
           .navigationDestination(for: NavigationTarget.self) { item in
             AnyView(item.view())
           }
+          .navigationDestination(for: SettingsSearchEntry.self) { entry in
+            AnyView(entry.page.view())
+              .environment(\.settingsSearchTarget, entry.title)
+          }
       }
     #endif
   }
+
+  #if !targetEnvironment(macCatalyst) // ok
+    private func searchableList(_ list: some View) -> some View {
+      Group {
+        if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+          list
+            .environment(\.settingsSearchTarget, searchTarget)
+        } else {
+          SettingsSearchResultsView(searchText: searchText) { entry in
+            searchTarget = entry.title
+            searchText = ""
+            isSearchPresented = false
+          }
+        }
+      }
+      .searchable(
+        text: $searchText,
+        isPresented: $isSearchPresented,
+        placement: .navigationBarDrawer(displayMode: .always),
+        prompt: "Search Settings"
+      )
+      .autocorrectionDisabled()
+      .textInputAutocapitalization(.never)
+      .onChange(of: searchText) {
+        if !searchText.isEmpty { searchTarget = nil }
+      }
+    }
+  #endif
 }
 
 // MARK: - SettingsView_Previews

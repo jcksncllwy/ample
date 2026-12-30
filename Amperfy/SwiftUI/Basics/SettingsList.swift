@@ -32,11 +32,13 @@ struct SettingsList<Content: View>: View {
   }
 
   var body: some View {
-    List {
-      content()
-        .settingsRowBackground()
+    SettingsSearchTargetScroller {
+      List {
+        content()
+          .settingsRowBackground()
+      }
+      .settingsListBackground()
     }
-    .settingsListBackground()
   }
 }
 

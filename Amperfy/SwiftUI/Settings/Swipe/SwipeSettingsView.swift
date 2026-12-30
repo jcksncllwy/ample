@@ -87,6 +87,7 @@ struct SwipeSettingsView: View {
             }
             .accessibilityLabel("Add Leading Swipe")
           }
+          .settingsSearchTarget("Leading", isHeader: true)
         ) {
           ForEach(leading, id: \.self) { swipe in
             SwipeCellView(swipe: swipe)
@@ -113,6 +114,7 @@ struct SwipeSettingsView: View {
             }
             .accessibilityLabel("Add Trailing Swipe")
           }
+          .settingsSearchTarget("Trailing", isHeader: true)
         ) {
           ForEach(trailing, id: \.self) { swipe in
             SwipeCellView(swipe: swipe)

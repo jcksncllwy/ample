@@ -536,6 +536,10 @@
 		50RA71NG2F5A01240085CBB3 /* RatingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50RA71NG2F5A01230085CBB3 /* RatingView.swift */; };
 		631C166B2C6D3D9A0085F62E /* SettingsRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 631C166A2C6D3D9A0085F62E /* SettingsRow.swift */; };
 		631C166D2C6D61110085F62E /* NavigationTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 631C166C2C6D61110085F62E /* NavigationTarget.swift */; };
+		A5EA5C4E5E77000000000011 /* SettingsSearchEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5EA5C4E5E77000000000001 /* SettingsSearchEntry.swift */; };
+		A5EA5C4E5E77000000000012 /* SettingsSearchTarget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5EA5C4E5E77000000000002 /* SettingsSearchTarget.swift */; };
+		A5EA5C4E5E77000000000013 /* SettingsSearchResultsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5EA5C4E5E77000000000003 /* SettingsSearchResultsView.swift */; };
+		A5EA5C4E5E77000000000014 /* SettingsSearchTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5EA5C4E5E77000000000004 /* SettingsSearchTest.swift */; };
 		631C166F2C6D63510085F62E /* SettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 631C166E2C6D63510085F62E /* SettingsSection.swift */; };
 		632F51242C83A7970032860D /* QueueVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 632F51232C83A7970032860D /* QueueVC.swift */; };
 		632F51262C83A8400032860D /* LyricsVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = 632F51252C83A8400032860D /* LyricsVC.swift */; };
@@ -1188,6 +1192,10 @@
 		50RA71NG2F5A01230085CBB3 /* RatingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RatingView.swift; sourceTree = "<group>"; };
 		631C166A2C6D3D9A0085F62E /* SettingsRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRow.swift; sourceTree = "<group>"; };
 		631C166C2C6D61110085F62E /* NavigationTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationTarget.swift; sourceTree = "<group>"; };
+		A5EA5C4E5E77000000000001 /* SettingsSearchEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSearchEntry.swift; sourceTree = "<group>"; };
+		A5EA5C4E5E77000000000002 /* SettingsSearchTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSearchTarget.swift; sourceTree = "<group>"; };
+		A5EA5C4E5E77000000000003 /* SettingsSearchResultsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSearchResultsView.swift; sourceTree = "<group>"; };
+		A5EA5C4E5E77000000000004 /* SettingsSearchTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSearchTest.swift; sourceTree = "<group>"; };
 		631C166E2C6D63510085F62E /* SettingsSection.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SettingsSection.swift; sourceTree = "<group>"; };
 		632F51232C83A7970032860D /* QueueVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueVC.swift; sourceTree = "<group>"; };
 		632F51252C83A8400032860D /* LyricsVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsVC.swift; sourceTree = "<group>"; };
@@ -1267,6 +1275,16 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		A5EA5C4E5E77000000000020 /* Search */ = {
+			isa = PBXGroup;
+			children = (
+				A5EA5C4E5E77000000000001 /* SettingsSearchEntry.swift */,
+				A5EA5C4E5E77000000000002 /* SettingsSearchTarget.swift */,
+				A5EA5C4E5E77000000000003 /* SettingsSearchResultsView.swift */,
+			);
+			path = Search;
+			sourceTree = "<group>";
+		};
 		378C2256545B2F4F1DDDCD55 /* Display */ = {
 			isa = PBXGroup;
 			children = (
@@ -1488,6 +1506,7 @@
 				50E77DB628D2163F00BDF882 /* SettingsView.swift */,
 				503BAF332E4A1EAC00AE50B4 /* SettingsTabView.swift */,
 				631C166C2C6D61110085F62E /* NavigationTarget.swift */,
+				A5EA5C4E5E77000000000020 /* Search */,
 				50AE79AB2C1CCBEC0085CBB3 /* DeveloperView.swift */,
 				50791E8428D36F1F006CE6E5 /* LibrarySettingsView.swift */,
 				504B441828D6F0920033982C /* LicenseSettingsView.swift */,
@@ -1679,6 +1698,7 @@
 				AB890C7F92FDC39784593C50 /* DownloadTest.swift */,
 				45B693103EB659F5851BB3CF /* SongsFetchedResultsControllerTest.swift */,
 				A8E1C0DE5E77100000000001 /* SettingsTest.swift */,
+				A5EA5C4E5E77000000000004 /* SettingsSearchTest.swift */,
 			);
 			path = Storage;
 			sourceTree = "<group>";
@@ -2603,6 +2623,9 @@
 				501944182B78F97F00082D2E /* LargeCurrentlyPlayingPlayerView.swift in Sources */,
 				5007CE4121EF5F4300BC5CBA /* PlaylistsVC.swift in Sources */,
 				631C166D2C6D61110085F62E /* NavigationTarget.swift in Sources */,
+				A5EA5C4E5E77000000000011 /* SettingsSearchEntry.swift in Sources */,
+				A5EA5C4E5E77000000000012 /* SettingsSearchTarget.swift in Sources */,
+				A5EA5C4E5E77000000000013 /* SettingsSearchResultsView.swift in Sources */,
 				50E77DB728D2163F00BDF882 /* SettingsView.swift in Sources */,
 				50C16C1A21E704EC00F086F0 /* ArtistDetailVC.swift in Sources */,
 				50DEEE04265E25A40073FF20 /* MusicFoldersVC.swift in Sources */,
@@ -3035,6 +3058,7 @@
 				3E259BB6C3BA5E7278C240AF /* DownloadTest.swift in Sources */,
 				907A960F28CAA324B82D4903 /* SongsFetchedResultsControllerTest.swift in Sources */,
 				A8E1C0DE5E77100000000002 /* SettingsTest.swift in Sources */,
+				A5EA5C4E5E77000000000014 /* SettingsSearchTest.swift in Sources */,
 				50CEC6492D1F41A400D0E696 /* RadiosExampleParserTest.swift in Sources */,
 				50BE5D772850F4FB00156FC6 /* SsSongExample2ParserTest.swift in Sources */,
 				50BE5D762850F4FB00156FC6 /* SsArtistParserTest.swift in Sources */,
@@ -3394,6 +3418,7 @@
 		50C9D620284FA847007F18D0 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -3426,6 +3451,7 @@
 		50C9D621284FA847007F18D0 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;

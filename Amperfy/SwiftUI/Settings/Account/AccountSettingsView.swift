@@ -254,12 +254,15 @@ struct AccountSettingsView: View {
             NavigationLink(value: Destination.serverURLs) {
               Text("Manage Server URLs")
             }
+            .settingsSearchTarget("Manage Server URLs")
             NavigationLink(value: Destination.customHTTPHeaders) {
               Text("Custom HTTP Headers")
             }
+            .settingsSearchTarget("Custom HTTP Headers")
             NavigationLink(value: Destination.clientCertificate) {
               Text("Client Certificate (mTLS)")
             }
+            .settingsSearchTarget("Client Certificate (mTLS)")
           }
 
           SettingsSection {

@@ -145,6 +145,7 @@ struct AppIconSettingsSection: View {
             }
           }
         }
+        .settingsSearchTarget("App Icon")
       },
       header: "App Icon"
     )

@@ -215,6 +215,7 @@ struct LibrarySettingsView: View {
                 SecondaryText(cacheSizeLimit.description)
               }
             }
+            .settingsSearchTarget("Cache Size Limit")
             .onChange(of: cacheSelection, changeHandler)
           #endif
 
