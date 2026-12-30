@@ -304,7 +304,7 @@ class PlayerControlView: UIView {
     var songActions = EntityPreviewActionBuilder(container: currentlyPlaying, on: rootView)
       .createMenuActions()
     let count = currentlyPlaying.asSong
-      .map { player.reactions?.getLikeCount(of: $0) ?? 0 } ?? 0
+      .map { player.reactions?.getTotalLikeCount(of: $0) ?? 0 } ?? 0
     // The title only shows up at a section that holds no other sections. The options of the
     // player come first: further down, they could only be found by scrolling.
     var firstActions = [UIMenuElement]()

@@ -27,6 +27,8 @@ public struct Reaction {
     case dislike
     case notForMe
     case unlike
+    case keep
+    case bringBack
   }
 
   /// The same for all taps of a burst
@@ -40,6 +42,11 @@ public struct Reaction {
   var events: [String]
   let play: String?
   var removal: SuggestionRemoval?
+  // what the others need to be taken back
+  var oldMark: QueueSuggestions.Mark?
+  var oldState: (rating: Int, wasRejected: Bool)?
+  var oldLikes = 0
+  var oldDecision: SuggestionDecision?
 }
 
 // MARK: - ReactionTarget
@@ -178,7 +185,7 @@ public final class SongReactions {
         burst.reaction.events.append(burst.event.id)
       }
     } else {
-      let reaction = Reaction(
+      var reaction = Reaction(
         kind: .like,
         song: song,
         wasFavorite: song.isFavorite,
@@ -186,6 +193,7 @@ public final class SongReactions {
         events: [],
         play: target.play
       )
+      reaction.oldDecision = suggestions?.getDecision(for: song)
       burst = createBurst(reaction: reaction, target: target, account: account)
       burst.reaction.events.append(burst.event.id)
     }
@@ -203,6 +211,8 @@ public final class SongReactions {
       }
       likesOfPlay[play] = likes
     }
+    suggestions?.addLikes(1, for: song)
+    if !isContinued { suggestions?.didDecide(.liked, for: song) }
     if !song.isFavorite { favorites.set(true, for: song) }
     startTimer()
     return burst.reaction
@@ -230,6 +240,11 @@ public final class SongReactions {
     return likesOfPlay[current.id]?.reduce(0) { $0 + $1.count } ?? 0
   }
 
+  /// All taps ever if the service knows them, otherwise those during this play
+  public func getTotalLikeCount(of song: Song) -> Int {
+    max(suggestions?.getLikes(of: song) ?? 0, getLikeCount(of: song))
+  }
+
   /// Takes back every like of this play
   @discardableResult
   public func takeBackLikes(of song: Song) -> Int {
@@ -246,7 +261,10 @@ public final class SongReactions {
     finishLikes()
     let target = getTarget(for: song)
     let id = record(.unlike, target: target, account: account)
-    let reaction = Reaction(
+    let oldLikes = suggestions?.getUncountedLikes(of: song) ?? 0
+    suggestions?.setUnliked(true, for: song)
+    let oldDecision = suggestions?.didDecide(nil, for: song)
+    var reaction = Reaction(
       kind: .unlike,
       song: song,
       wasFavorite: song.isFavorite,
@@ -254,6 +272,8 @@ public final class SongReactions {
       events: [id],
       play: target.play
     )
+    reaction.oldLikes = oldLikes
+    reaction.oldDecision = oldDecision ?? nil
     if let play = target.play { likesOfPlay[play] = nil }
     favorites.set(false, for: song)
     return reaction
@@ -303,6 +323,7 @@ public final class SongReactions {
     startTimer()
 
     var reaction = burst.reaction
+    reaction.oldDecision = suggestions?.didDecide(.disliked, for: song) ?? nil
     if isSuggested {
       reaction.removal = suggestions?.reject(song, end: .disliked)
     } else if target.play != nil, target.play == reporter.current?.id {
@@ -316,6 +337,7 @@ public final class SongReactions {
     guard let suggestions, let account = song.account?.info else { return nil }
     let target = getTarget(for: song)
     let id = record(.notForMe, target: target, account: account)
+    let oldDecision = suggestions.didDecide(.notForMe, for: song)
     return Reaction(
       kind: .notForMe,
       song: song,
@@ -323,8 +345,43 @@ public final class SongReactions {
       wasSuggested: true,
       events: [id],
       play: target.play,
-      removal: suggestions.reject(song, isNotifying: isNotifying)
+      removal: suggestions.reject(song, isNotifying: isNotifying),
+      oldDecision: oldDecision
     )
+  }
+
+  /// "Keep": no suggestion anymore, but no favorite either
+  public func keep(_ song: Song) -> Reaction? {
+    guard let suggestions, let account = song.account?.info else { return nil }
+    let target = getTarget(for: song)
+    var reaction = Reaction(
+      kind: .keep,
+      song: song,
+      wasFavorite: song.isFavorite,
+      wasSuggested: true,
+      events: [record(.keep, target: target, account: account)],
+      play: target.play
+    )
+    reaction.oldMark = suggestions.keep(song)
+    reaction.oldDecision = suggestions.didDecide(.kept, for: song)
+    return reaction
+  }
+
+  /// "Bring Back" for a song that was rejected or let go
+  public func bringBack(_ song: Song) -> Reaction? {
+    guard let suggestions, let account = song.account?.info else { return nil }
+    let target = getTarget(for: song)
+    var reaction = Reaction(
+      kind: .bringBack,
+      song: song,
+      wasFavorite: song.isFavorite,
+      wasSuggested: false,
+      events: [record(.bringBack, target: target, account: account)],
+      play: target.play
+    )
+    reaction.oldState = suggestions.bringBack(song)
+    reaction.oldDecision = suggestions.didDecide(.broughtBack, for: song)
+    return reaction
   }
 
   // MARK: Undo
@@ -339,13 +396,15 @@ public final class SongReactions {
       if likeBurst?.reaction.events.first == reaction.events.first { finishLikes() }
     case .dislike:
       finishDislikes()
-    case .notForMe, .unlike:
+    case .bringBack, .keep, .notForMe, .unlike:
       break
     }
     var events = reaction.events
+    var count = reaction.count
     if let play = reaction.play, let likes = likesOfPlay[play] {
       let known = likes.first { $0.events.first == reaction.events.first }
       events = known?.events ?? events
+      count = known?.count ?? count
       likesOfPlay[play] = likes.filter { $0.events.first != reaction.events.first }
     }
     for id in events {
@@ -355,12 +414,19 @@ public final class SongReactions {
     }
     switch reaction.kind {
     case .like:
+      suggestions?.addLikes(-count, for: song)
       if !reaction.wasFavorite { favorites.set(false, for: song) }
     case .unlike:
+      suggestions?.setUnliked(false, for: song, likes: reaction.oldLikes)
       if reaction.wasFavorite { favorites.set(true, for: song) }
+    case .keep:
+      suggestions?.undoKeep(song, mark: reaction.oldMark)
+    case .bringBack:
+      if let oldState = reaction.oldState { suggestions?.undoBringBack(song, old: oldState) }
     case .dislike, .notForMe:
       if let removal = reaction.removal { suggestions?.undo(removal) }
     }
+    suggestions?.didDecide(reaction.oldDecision, for: song)
   }
 
   /// The app was opened or can use the network again

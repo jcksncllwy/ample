@@ -174,32 +174,43 @@ public class AmperKit {
       }
     )
     let settings = storage.settings
+    let isOnlineCB = { networkMonitor.isConnectedToNetwork && settings.user.isOnlineMode }
+    let listeningFolder = URL.applicationSupportDirectory
+      .appendingPathComponent("Listening", isDirectory: true)
+    let reporter = ListeningReporter(
+      folder: listeningFolder,
+      install: ListeningReporter.getInstall(),
+      appVersion: "Ample \(Self.version) (\(Self.buildNumber))",
+      getAddressCB: { settings.accounts.getSetting($0).read.listeningServiceAddress },
+      isOnlineCB: isOnlineCB
+    )
+    let playlistSource = PlaylistSuggestionSource(
+      library: storage.main.library,
+      getChosenPlaylistIdCB: { settings.accounts.getSetting($0).read.suggestionPlaylistId },
+      getLibrarySyncerCB: { [weak self] in self?.getMeta($0).librarySyncer }
+    )
+    let poolSource = PoolSuggestionSource(
+      library: storage.main.library,
+      folder: listeningFolder,
+      getReportsCB: { reporter.getReports(for: $0) },
+      hasOpenBurstsCB: { reporter.hasBursts(for: $0) },
+      searchCB: { [weak self] info, text in
+        try await self?.getMeta(info).librarySyncer.searchSongs(searchText: text)
+      }
+    )
     let suggestions = QueueSuggestions(
       library: storage.main.library,
       playerStatus: playerData,
       queueHandler: queueHandler,
-      source: PlaylistSuggestionSource(
-        library: storage.main.library,
-        getChosenPlaylistIdCB: { settings.accounts.getSetting($0).read.suggestionPlaylistId },
-        getLibrarySyncerCB: { [weak self] in self?.getMeta($0).librarySyncer }
-      ),
-      isOnlineCB: { networkMonitor.isConnectedToNetwork && settings.user.isOnlineMode },
+      source: SelectedSuggestionSource(pool: poolSource, playlist: playlistSource),
+      isOnlineCB: isOnlineCB,
       isPlayableCB: {
-        songSource.isPlayable(song: $0) && ($0.isCached || settings.user.isOnlineMode)
+        songSource.isPlayable(song: $0) && ($0.isCached || isOnlineCB())
       },
       sendRatingCB: { [weak self] song, rating in
         guard let self, let account = song.account else { throw BackendError.noCredentials }
         try await getMeta(account.info).librarySyncer.setRating(song: song, rating: rating)
       }
-    )
-    let isOnlineCB = { networkMonitor.isConnectedToNetwork && settings.user.isOnlineMode }
-    let reporter = ListeningReporter(
-      folder: URL.applicationSupportDirectory
-        .appendingPathComponent("Listening", isDirectory: true),
-      install: ListeningReporter.getInstall(),
-      appVersion: "Ample \(Self.version) (\(Self.buildNumber))",
-      getAddressCB: { settings.accounts.getSetting($0).read.listeningServiceAddress },
-      isOnlineCB: isOnlineCB
     )
     let favorites = FavoriteUploader(
       library: storage.main.library,
@@ -211,6 +222,11 @@ public class AmperKit {
           .setFavorite(song: song, isFavorite: isFavorite)
       }
     )
+    let library = storage.main.library
+    reporter.onAccepted = { [weak suggestions] info in
+      suggestions?.refresh(for: library.getAccount(info: info), isForced: true)
+    }
+    reporter.onReset = { [weak suggestions] in suggestions?.resetPool(for: $0) }
     curPlayer.autoplayFiller = AutoplayQueueFiller(source: songSource) { [weak suggestions] in
       suggestions?.withoutSuggestions($0).compactMap { $0.asSong } ?? $0
     }

@@ -26,6 +26,10 @@ struct Suggestion {
   let song: Song
   /// Why the song is suggested, nil if the source doesn't know
   var reason: String?
+  /// Favorite artists that led to it. It only fits a list that has one of them. Empty: fits all.
+  var behind = [String]()
+  /// As far as the source knows. The song can also have been played elsewhere.
+  var lastPlayed: Date?
 }
 
 // MARK: - SuggestionSource
@@ -41,6 +45,24 @@ protocol SuggestionSource: AnyObject {
   func getPlaylistId(for account: Account) -> String?
   /// Asks the server for changes. Throws if it could not be asked.
   func refresh(for account: Account) async throws
+  /// Songs that belong in no plain shuffle
+  func getKeptOutIds(for account: Account) -> Set<String>
+  /// Whether the suggestions are already in the order to play them
+  func isInOrder(for account: Account) -> Bool
+  /// How old the last answer may get
+  func getRefreshInterval(for account: Account, isAppOpened: Bool) -> TimeInterval
+}
+
+extension SuggestionSource {
+  func getKeptOutIds(for account: Account) -> Set<String> {
+    Set(getSuggestions(for: account).map { $0.song.id })
+  }
+
+  func isInOrder(for account: Account) -> Bool { false }
+
+  func getRefreshInterval(for account: Account, isAppOpened: Bool) -> TimeInterval {
+    SuggestionRules.refreshInterval
+  }
 }
 
 // MARK: - PlaylistSuggestionSource

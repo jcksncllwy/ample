@@ -83,6 +83,8 @@ struct PlayerSettingsView: View {
   private var waitingReports = 0
   @FocusState
   private var isAddressFocused: Bool
+  @State
+  private var isServiceSuggesting = false
 
   private var account: Account? {
     settings.activeAccountInfo.map { appDelegate.storage.main.library.getAccount(info: $0) }
@@ -94,6 +96,7 @@ struct PlayerSettingsView: View {
       .filter { !$0.id.isEmpty }
       .map { PlaylistItem(id: $0.id, name: $0.name) }
       .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    isServiceSuggesting = appDelegate.player.suggestions?.isPoolChosen(for: account) ?? false
     let id = appDelegate.player.suggestions?.getPlaylistId(for: account)
     let chosenId = appDelegate.storage.settings.accounts.getSetting(account.info).read
       .suggestionPlaylistId ?? ""
@@ -129,6 +132,10 @@ struct PlayerSettingsView: View {
       $0.listeningServiceAddress = address
     }
     reports?.didAddressChange()
+    appDelegate.player.suggestions?.didSourceChange()
+    appDelegate.player.suggestions?.refresh(for: account, isForced: true)
+    appDelegate.addSuggestedToLibrary(info)
+    refreshSuggestions()
     refreshReports()
   }
 
@@ -218,15 +225,19 @@ struct PlayerSettingsView: View {
         SettingsSection(
           content: {
             SettingsRow(title: "Suggestions") {
-              Menu(suggestionPlaylistName) {
+              if isServiceSuggesting {
+                Text("From the service").foregroundStyle(.secondary)
+              } else { Menu(suggestionPlaylistName) {
                 Button("None") { chooseSuggestions(playlistId: "") }
                 ForEach(playlists, id: \.id) { playlist in
                   Button(playlist.name) { chooseSuggestions(playlistId: playlist.id) }
                 }
-              }
+              } }
             }
           },
-          footer: "Shuffle can mix in the songs of this playlist. They are marked with a sparkle and stay out of all other shuffles unless they are favorites. A playlist named “Suggested” is used automatically."
+          footer: isServiceSuggesting ?
+            "Shuffle can mix in the songs the service below suggests. They are marked with a sparkle and stay out of all other shuffles." :
+            "Shuffle can mix in the songs of this playlist. They are marked with a sparkle and stay out of all other shuffles unless they are favorites. A playlist named “Suggested” is used automatically."
         )
 
         SettingsSection(

@@ -131,7 +131,7 @@ class LargeCurrentlyPlayingPlayerView: UIView, UIGestureRecognizerDelegate {
   private var displayElement: LargeDisplayElement = .artwork
   private var ratingView: RatingView?
   /// Between artwork and title, in the place of the rating
-  private let suggestionLabel = UILabel()
+  private let suggestionButton = SuggestionReasonButton()
 
   @IBOutlet
   weak var upperContainerView: UIView!
@@ -239,30 +239,35 @@ class LargeCurrentlyPlayingPlayerView: UIView, UIGestureRecognizerDelegate {
       ratingView!.widthAnchor.constraint(equalToConstant: 180),
     ])
 
-    suggestionLabel.translatesAutoresizingMaskIntoConstraints = false
-    suggestionLabel.font = .systemFont(ofSize: 15, weight: .semibold)
-    suggestionLabel.textColor = .label
-    suggestionLabel.isHidden = true
-    addSubview(suggestionLabel)
+    suggestionButton.translatesAutoresizingMaskIntoConstraints = false
+    suggestionButton.isHidden = true
+    suggestionButton.addAction(UIAction { [weak self] _ in
+      guard let song = self?.appDelegate.player.currentlyPlaying?.asSong else { return }
+      self?.appDelegate.showSuggestionReason(of: song)
+    }, for: .touchUpInside)
+    addSubview(suggestionButton)
     NSLayoutConstraint.activate([
-      suggestionLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-      suggestionLabel.trailingAnchor.constraint(lessThanOrEqualTo: detailsContainer.trailingAnchor),
+      suggestionButton.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+      suggestionButton.trailingAnchor
+        .constraint(lessThanOrEqualTo: detailsContainer.trailingAnchor),
       // a little closer to the title: on small devices there is hardly any space
-      suggestionLabel.centerYAnchor.constraint(equalTo: spacerGuide.centerYAnchor, constant: 4),
+      suggestionButton.centerYAnchor.constraint(equalTo: spacerGuide.centerYAnchor, constant: 4),
     ])
   }
 
-  private func refreshSuggestionMark() {
+  func refreshSuggestionMark() {
     guard !appDelegate.storage.settings.user.isShowRating,
-          let mark = appDelegate.player.suggestions?
-          .getMark(of: appDelegate.player.currentlyPlaying)
+          let song = appDelegate.player.currentlyPlaying?.asSong,
+          let mark = appDelegate.player.suggestions?.getMark(of: song)
     else {
-      suggestionLabel.isHidden = true
+      suggestionButton.isHidden = true
       return
     }
-    suggestionLabel.attributedText = SuggestionMark.createText(mark.text, for: suggestionLabel)
-    suggestionLabel.accessibilityLabel = mark.text
-    suggestionLabel.isHidden = false
+    suggestionButton.show(
+      mark.text,
+      hasDetails: appDelegate.player.suggestions?.getPoolSong(of: song) != nil
+    )
+    suggestionButton.isHidden = false
   }
 
   @objc

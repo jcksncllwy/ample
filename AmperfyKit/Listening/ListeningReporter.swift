@@ -71,6 +71,8 @@ public final class ListeningReporter {
   var onPlayEnded: (() -> ())?
   /// After events of this account were accepted
   var onAccepted: ((AccountInfo) -> ())?
+  /// The account is gone, or its address is another one
+  var onReset: ((AccountInfo) -> ())?
 
   private var allReports = [String: ListeningReports]()
   private(set) var current: Play?
@@ -125,6 +127,7 @@ public final class ListeningReporter {
       isOnlineCB: isOnlineCB,
       load: load
     )
+    reports.onAddressChanged = { [weak self] in self?.onReset?(account) }
     reports.onAccepted = { [weak self] in self?.onAccepted?(account) }
     allReports[account.ident] = reports
     return reports
@@ -137,6 +140,7 @@ public final class ListeningReporter {
 
   /// The account's listening data must not stay behind
   public func logout(_ account: AccountInfo) {
+    onReset?(account)
     getReports(for: account).delete()
     allReports[account.ident] = nil
     bursts = bursts.filter { $0.value.account != account }
@@ -152,6 +156,10 @@ public final class ListeningReporter {
   func save(burst: ListeningEvent, for account: AccountInfo) {
     bursts[burst.id] = (account, burst)
     saveDrafts(for: account)
+  }
+
+  func hasBursts(for account: AccountInfo) -> Bool {
+    bursts.values.contains { $0.account == account }
   }
 
   func finish(burst id: String) {

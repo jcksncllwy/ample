@@ -37,11 +37,18 @@ final class ListeningTestService: @unchecked Sendable {
   private var _seen = [String: [String: Any]]()
   private var _order = [String]()
   private var _isDown = false
+  private var _pool = "{\"songs\":[]}"
 
   var requests: [Request] { lock.withLock { _requests } }
   var posts: [Request] { requests.filter { $0.url.hasSuffix("/api/events") } }
   /// Every event once, as the service keeps them
   var stored: [[String: Any]] { lock.withLock { _order.compactMap { _seen[$0] } } }
+  /// The answer to `GET /api/pool`
+  var pool: String {
+    get { lock.withLock { _pool } }
+    set { lock.withLock { _pool = newValue } }
+  }
+
   var isDown: Bool {
     get { lock.withLock { _isDown } }
     set { lock.withLock { _isDown = newValue } }
@@ -64,7 +71,7 @@ final class ListeningTestService: @unchecked Sendable {
       _requests.append(new)
       if _isDown { throw URLError(.cannotConnectToHost) }
       if !_answers.isEmpty { return _answers.removeFirst() }
-      guard request.httpMethod == "POST" else { return (200, "{\"songs\":[]}") }
+      guard request.httpMethod == "POST" else { return (200, _pool) }
       var stored = 0
       var repeated = 0
       for event in new.events {
@@ -188,11 +195,7 @@ class ListeningPlayerTestCase: XCTestCase {
       library: library,
       playerStatus: playerData,
       queueHandler: queue,
-      source: PlaylistSuggestionSource(
-        library: library,
-        getChosenPlaylistIdCB: { _ in nil },
-        getLibrarySyncerCB: { _ in MOCK_LibrarySyncer() }
-      ),
+      source: createSource(),
       defaults: defaults,
       isOnlineCB: { [weak self] in self?.isOnline ?? false },
       isPlayableCB: { _ in true },
@@ -231,6 +234,14 @@ class ListeningPlayerTestCase: XCTestCase {
       suggestions: suggestions,
       reporter: reporter,
       favorites: favoriteUploader
+    )
+  }
+
+  func createSource() -> SuggestionSource {
+    PlaylistSuggestionSource(
+      library: library,
+      getChosenPlaylistIdCB: { _ in nil },
+      getLibrarySyncerCB: { _ in MOCK_LibrarySyncer() }
     )
   }
 

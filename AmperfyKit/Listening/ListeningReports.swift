@@ -145,6 +145,7 @@ public final class ListeningReports {
   private let load: ListeningService.Load
   /// After events were accepted
   var onAccepted: (() -> ())?
+  var onAddressChanged: (() -> ())?
 
   public private(set) var status = Status() {
     didSet {
@@ -242,6 +243,7 @@ public final class ListeningReports {
   public func didAddressChange() {
     status = Status()
     batchLimit = Self.maxCount
+    onAddressChanged?()
     sendNow()
     check()
   }

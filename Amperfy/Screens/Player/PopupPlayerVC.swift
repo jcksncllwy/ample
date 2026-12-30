@@ -85,6 +85,9 @@ class PopupPlayerVC: UIViewController, UIScrollViewDelegate {
     appDelegate.notificationHandler.register(
       self, selector: #selector(refreshFavoriteButtons), name: .songFavoriteChanged, object: nil
     )
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(refreshSuggestionMark), name: .suggestionsChanged, object: nil
+    )
 
     backgroundImage.setBackgroundBlur(style: .prominent)
 
@@ -227,8 +230,15 @@ class PopupPlayerVC: UIViewController, UIScrollViewDelegate {
     }}
   }
 
+  /// With a heart it is no suggestion anymore
+  @objc
+  private func refreshSuggestionMark() {
+    largeCurrentlyPlayingView?.refreshSuggestionMark()
+  }
+
   @objc
   private func refreshFavoriteButtons() {
+    refreshSuggestionMark()
     for button in [
       largeCurrentlyPlayingView?.favoriteButton, currentlyPlayingTableCell?.favoriteButton,
     ] {

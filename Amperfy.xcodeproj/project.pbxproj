@@ -67,6 +67,8 @@
 		5047B7082E3CB90C00D5090C /* PlayerUIHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5047B7072E3CB8D400D5090C /* PlayerUIHandler.swift */; };
 		A0AA10022F10000000000014 /* SuggestionActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000013 /* SuggestionActions.swift */; };
 		A0AA20037BE7A577FFA42EEB /* ReactionActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA2003592746F96EA42CFB /* ReactionActions.swift */; };
+		A0AA2003F1317F32C9A1A644 /* SuggestionReasonVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200368BE875D7F23E061 /* SuggestionReasonVC.swift */; };
+		A0AA2003DC4C0D85DB6DD13F /* SuggestedVC.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200389D4B866EC132F94 /* SuggestedVC.swift */; };
 		A0AA2003F67CA1AECBB2DFBA /* ReactionButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA2003BA1C9101C00EFC2E /* ReactionButton.swift */; };
 		504B441728D6EB370033982C /* ArtworkDisplaySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504B441628D6EB370033982C /* ArtworkDisplaySettings.swift */; };
 		504B441928D6F0920033982C /* LicenseSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504B441828D6F0920033982C /* LicenseSettingsView.swift */; };
@@ -221,6 +223,7 @@
 		A0AA10012F10000000000008 /* AutoplayPlayerTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10012F10000000000007 /* AutoplayPlayerTest.swift */; };
 		A0AA10022F10000000000010 /* SuggestionPlayerTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000009 /* SuggestionPlayerTest.swift */; };
 		A0AA2003C825A48DEB17F9A2 /* SongReactionsTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA2003C45CD8EE2B356B19 /* SongReactionsTest.swift */; };
+		A0AA2003D46CD32411F80DB1 /* SuggestionPoolTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA2003DDE719714C48F3F8 /* SuggestionPoolTest.swift */; };
 		A0AA20037721B0158F3B9571 /* ListeningPlayerTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200305C7BCB313CC640C /* ListeningPlayerTest.swift */; };
 		A0AA2003E3D7641B29FCE34C /* ListeningReportsTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA20039FBF0244063C1B98 /* ListeningReportsTest.swift */; };
 		A0AA10012F10000000000006 /* AutoplaySongPickerTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10012F10000000000005 /* AutoplaySongPickerTest.swift */; };
@@ -462,6 +465,8 @@
 		A0AA10012F10000000000002 /* AutoplaySongPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10012F10000000000001 /* AutoplaySongPicker.swift */; };
 		A0AA10022F10000000000006 /* QueueSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000005 /* QueueSuggestions.swift */; };
 		A0AA20032FB5E3F5EC24D168 /* SongReactions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200385D3662BBF400F67 /* SongReactions.swift */; };
+		A0AA2003AABFE79A84311E88 /* PoolSuggestionSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200322070C9BC0188466 /* PoolSuggestionSource.swift */; };
+		A0AA2003CB7B6DDA5F443F99 /* SuggestionPool.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA200338EA3573CB362FBF /* SuggestionPool.swift */; };
 		A0AA20034DBE83E6E432D220 /* FavoriteUploader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA2003595201441A458A54 /* FavoriteUploader.swift */; };
 		A0AA20034A7DCE0F9C26AE49 /* ListeningReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA2003F44E14BCF81D5546 /* ListeningReporter.swift */; };
 		A0AA2003A5CDABEECC357196 /* ListeningReports.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA20038AC74860D0D0FC66 /* ListeningReports.swift */; };
@@ -693,6 +698,8 @@
 		A0AA10012F10000000000001 /* AutoplaySongPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoplaySongPicker.swift; sourceTree = "<group>"; };
 		A0AA10022F10000000000005 /* QueueSuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueSuggestions.swift; sourceTree = "<group>"; };
 		A0AA200385D3662BBF400F67 /* SongReactions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongReactions.swift; sourceTree = "<group>"; };
+		A0AA200322070C9BC0188466 /* PoolSuggestionSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoolSuggestionSource.swift; sourceTree = "<group>"; };
+		A0AA200338EA3573CB362FBF /* SuggestionPool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionPool.swift; sourceTree = "<group>"; };
 		A0AA2003595201441A458A54 /* FavoriteUploader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteUploader.swift; sourceTree = "<group>"; };
 		A0AA2003F44E14BCF81D5546 /* ListeningReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningReporter.swift; sourceTree = "<group>"; };
 		A0AA20038AC74860D0D0FC66 /* ListeningReports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningReports.swift; sourceTree = "<group>"; };
@@ -705,6 +712,7 @@
 		A0AA10012F10000000000007 /* AutoplayPlayerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoplayPlayerTest.swift; sourceTree = "<group>"; };
 		A0AA10022F10000000000009 /* SuggestionPlayerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionPlayerTest.swift; sourceTree = "<group>"; };
 		A0AA2003C45CD8EE2B356B19 /* SongReactionsTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongReactionsTest.swift; sourceTree = "<group>"; };
+		A0AA2003DDE719714C48F3F8 /* SuggestionPoolTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionPoolTest.swift; sourceTree = "<group>"; };
 		A0AA200305C7BCB313CC640C /* ListeningPlayerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningPlayerTest.swift; sourceTree = "<group>"; };
 		A0AA20039FBF0244063C1B98 /* ListeningReportsTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningReportsTest.swift; sourceTree = "<group>"; };
 		A0AA10012F10000000000005 /* AutoplaySongPickerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoplaySongPickerTest.swift; sourceTree = "<group>"; };
@@ -797,6 +805,8 @@
 		5047B7072E3CB8D400D5090C /* PlayerUIHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerUIHandler.swift; sourceTree = "<group>"; };
 		A0AA10022F10000000000013 /* SuggestionActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionActions.swift; sourceTree = "<group>"; };
 		A0AA2003592746F96EA42CFB /* ReactionActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionActions.swift; sourceTree = "<group>"; };
+		A0AA200368BE875D7F23E061 /* SuggestionReasonVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionReasonVC.swift; sourceTree = "<group>"; };
+		A0AA200389D4B866EC132F94 /* SuggestedVC.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestedVC.swift; sourceTree = "<group>"; };
 		A0AA2003BA1C9101C00EFC2E /* ReactionButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionButton.swift; sourceTree = "<group>"; };
 		504AE7B127BECFDD00571BA5 /* EntityImageView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = EntityImageView.xib; sourceTree = "<group>"; };
 		504AE7B327BECFF300571BA5 /* EntityImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntityImageView.swift; sourceTree = "<group>"; };
@@ -1474,6 +1484,8 @@
 				5047B7072E3CB8D400D5090C /* PlayerUIHandler.swift */,
 				A0AA10022F10000000000013 /* SuggestionActions.swift */,
 				A0AA2003592746F96EA42CFB /* ReactionActions.swift */,
+				A0AA200368BE875D7F23E061 /* SuggestionReasonVC.swift */,
+				A0AA200389D4B866EC132F94 /* SuggestedVC.swift */,
 				A0AA2003BA1C9101C00EFC2E /* ReactionButton.swift */,
 				509357512E3BF47800CD4075 /* MiniPlayerView.swift */,
 				504627E92B73B44C00F481F8 /* PopupPlayerVC.xib */,
@@ -1730,6 +1742,7 @@
 				A0AA10012F10000000000007 /* AutoplayPlayerTest.swift */,
 				A0AA10022F10000000000009 /* SuggestionPlayerTest.swift */,
 				A0AA2003C45CD8EE2B356B19 /* SongReactionsTest.swift */,
+				A0AA2003DDE719714C48F3F8 /* SuggestionPoolTest.swift */,
 				A0AA200305C7BCB313CC640C /* ListeningPlayerTest.swift */,
 				A0AA20039FBF0244063C1B98 /* ListeningReportsTest.swift */,
 				A0AA10012F10000000000005 /* AutoplaySongPickerTest.swift */,
@@ -2328,6 +2341,8 @@
 				A0AA2003F44E14BCF81D5546 /* ListeningReporter.swift */,
 				A0AA2003595201441A458A54 /* FavoriteUploader.swift */,
 				A0AA200385D3662BBF400F67 /* SongReactions.swift */,
+				A0AA200322070C9BC0188466 /* PoolSuggestionSource.swift */,
+				A0AA200338EA3573CB362FBF /* SuggestionPool.swift */,
 			);
 			path = Listening;
 			sourceTree = "<group>";
@@ -2759,6 +2774,8 @@
 				5047B7082E3CB90C00D5090C /* PlayerUIHandler.swift in Sources */,
 				A0AA10022F10000000000014 /* SuggestionActions.swift in Sources */,
 				A0AA20037BE7A577FFA42EEB /* ReactionActions.swift in Sources */,
+				A0AA2003F1317F32C9A1A644 /* SuggestionReasonVC.swift in Sources */,
+				A0AA2003DC4C0D85DB6DD13F /* SuggestedVC.swift in Sources */,
 				A0AA2003F67CA1AECBB2DFBA /* ReactionButton.swift in Sources */,
 				504B442228D8EBB20033982C /* MailView.swift in Sources */,
 				5058709021DEBBCA0043896F /* PopupPlayerVC.swift in Sources */,
@@ -3003,6 +3020,8 @@
 				A0AA10012F10000000000002 /* AutoplaySongPicker.swift in Sources */,
 				A0AA10022F10000000000006 /* QueueSuggestions.swift in Sources */,
 				A0AA20032FB5E3F5EC24D168 /* SongReactions.swift in Sources */,
+				A0AA2003AABFE79A84311E88 /* PoolSuggestionSource.swift in Sources */,
+				A0AA2003CB7B6DDA5F443F99 /* SuggestionPool.swift in Sources */,
 				A0AA20034DBE83E6E432D220 /* FavoriteUploader.swift in Sources */,
 				A0AA20034A7DCE0F9C26AE49 /* ListeningReporter.swift in Sources */,
 				A0AA2003A5CDABEECC357196 /* ListeningReports.swift in Sources */,
@@ -3134,6 +3153,7 @@
 				A0AA10012F10000000000008 /* AutoplayPlayerTest.swift in Sources */,
 				A0AA10022F10000000000010 /* SuggestionPlayerTest.swift in Sources */,
 				A0AA2003C825A48DEB17F9A2 /* SongReactionsTest.swift in Sources */,
+				A0AA2003D46CD32411F80DB1 /* SuggestionPoolTest.swift in Sources */,
 				A0AA20037721B0158F3B9571 /* ListeningPlayerTest.swift in Sources */,
 				A0AA2003E3D7641B29FCE34C /* ListeningReportsTest.swift in Sources */,
 				A0AA10012F10000000000006 /* AutoplaySongPickerTest.swift in Sources */,

@@ -135,6 +135,25 @@ class LibraryNavigatorConfigurator: NSObject {
       name: .LibraryItemsChanged,
       object: nil
     )
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(handleSuggestionsChanged),
+      name: .suggestionsChanged,
+      object: nil
+    )
+  }
+
+  private var suggestedCount: Int {
+    appDelegate.player.suggestions?.getPoolSongs(for: account).count ?? 0
+  }
+
+  @objc
+  private func handleSuggestionsChanged() {
+    guard dataSource != nil, let item = libraryItems[.suggested] else { return }
+    var snapshot = dataSource.snapshot()
+    guard snapshot.indexOfItem(item) != nil else { return }
+    snapshot.reconfigureItems([item])
+    dataSource.apply(snapshot, animatingDifferences: false)
   }
 
   @objc
@@ -290,6 +309,12 @@ class LibraryNavigatorConfigurator: NSObject {
       } else if let libraryItem = item.library {
         var content = cell.defaultContentConfiguration()
         Self.configureForLibrary(contentView: &content, libraryItem: libraryItem)
+        if libraryItem == .suggested, let count = self?.suggestedCount, count > 0 {
+          content.secondaryText = "\(count)"
+          content.prefersSideBySideTextAndSecondaryText = true
+          content.secondaryTextProperties.font = .preferredFont(forTextStyle: .body)
+          content.secondaryTextProperties.color = .secondaryLabel
+        }
 
         #if targetEnvironment(macCatalyst) // ok
           cell.accessories = []

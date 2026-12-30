@@ -135,6 +135,7 @@ public final class QueueSuggestions {
   private var lastOfRoundKey: String?
   private var lastRefresh = [AccountInfo: Date]()
   private var refreshTasks = [AccountInfo: Task<(), Never>]()
+  private var isRefreshNeeded = Set<AccountInfo>()
   private var isSendingRatings = false
 
   init(
@@ -269,7 +270,7 @@ public final class QueueSuggestions {
       else { return false }
       if self.isRejected(song) { return true }
       if ids[account] == nil {
-        ids[account] = Set(self.source.getSuggestions(for: account).map { $0.song.id })
+        ids[account] = self.source.getKeptOutIds(for: account)
       }
       return ids[account]?.contains(song.id) ?? false
     }
@@ -406,7 +407,8 @@ public final class QueueSuggestions {
     )
     var suggestions = [String: Suggestion]()
     var candidates = [SuggestionCandidate]()
-    for suggestion in source.getSuggestions(for: account) {
+    let fits = createFitCheck()
+    for suggestion in source.getSuggestions(for: account) where fits(suggestion) {
       let song = suggestion.song
       let key = getKey(song)
       guard !queued.contains(key), !song.isFavorite, getRating(song) != 1, isPlayableCB(song)
@@ -415,7 +417,8 @@ public final class QueueSuggestions {
       candidates.append(SuggestionCandidate(
         id: key,
         isNew: song.playCount == 0 && song.lastTimePlayed == nil,
-        lastTurn: [song.lastTimePlayed, state.removed[key]].compactMap { $0 }.max()
+        lastTurn: [song.lastTimePlayed, suggestion.lastPlayed, state.removed[key]]
+          .compactMap { $0 }.max()
       ))
     }
 
@@ -426,10 +429,11 @@ public final class QueueSuggestions {
         [playingContextItem].compactMap { $0 }
     )
     let last = (played + upcoming.prefix(flags.count)).last { isSuggestion($0) }
-    var picker = SuggestionPicker(
-      candidates: candidates,
-      wasLastNew: last.flatMap { state.marks[getKey($0)]?.isNew }
-    )
+    var picker = source.isInOrder(for: account) ? SuggestionPicker(inOrder: candidates) :
+      SuggestionPicker(
+        candidates: candidates,
+        wasLastNew: last.flatMap { state.marks[getKey($0)]?.isNew }
+      )
     var newState = state
     let insertions = SuggestionWeaver.weave(
       upcoming: flags,
@@ -450,6 +454,122 @@ public final class QueueSuggestions {
       suggestions[insertion.candidate.id].map { ($0.song, insertion.index) }
     })
     return true
+  }
+
+  /// A suggestion fits if an artist behind it is in the list the queue was started from
+  private func createFitCheck() -> (Suggestion) -> Bool {
+    var artists: Set<String>?
+    return { suggestion in
+      guard !suggestion.behind.isEmpty else { return true }
+      if artists == nil { artists = self.getArtistsOfList() }
+      guard let artists else { return true }
+      return suggestion.behind.contains { artists.contains(ArtistNames.normalize($0)) }
+    }
+  }
+
+  /// Nil if every suggestion fits: they all come from favorites, and the queue is a part of those
+  private func getArtistsOfList() -> Set<String>? {
+    let songs = (
+      queueHandler.getAllPrevQueueItems() + [playingContextItem].compactMap { $0 } +
+        queueHandler.getAllNextQueueItems()
+    )
+    .filter { state.marks[getKey($0)] == nil }
+    guard songs.contains(where: { !$0.isFavorite }) else { return nil }
+    var artists = Set<String>()
+    var names = Set<String>()
+    for song in songs where names.insert(song.creatorName).inserted {
+      artists.formUnion(ArtistNames.split(song.creatorName))
+    }
+    return artists
+  }
+
+  // MARK: The service's suggestions
+
+  private var pool: PoolSuggestionSource? { (source as? SelectedSuggestionSource)?.pool }
+
+  /// Whether there are details about the suggestions, and a list of those that have left
+  public func isPoolAvailable(for account: Account) -> Bool {
+    pool?.isAvailable(for: account) ?? false
+  }
+
+  /// Whether the suggestions are from the service, even if it has not answered yet
+  public func isPoolChosen(for account: Account) -> Bool { pool?.isOn(for: account.info) ?? false }
+
+  /// `song`: nil if the library doesn't have it yet
+  public func getPoolSongs(for account: Account) -> [(entry: PoolSong, song: Song?)] {
+    pool?.getPoolSongs(for: account) ?? []
+  }
+
+  public func getLeftSongs(for account: Account) -> [(entry: LeftSong, song: Song?)] {
+    pool?.getLeftSongs(for: account) ?? []
+  }
+
+  /// Why the song is suggested and how far it has come, nil if it is no suggestion
+  public func getPoolSong(of song: Song) -> PoolSong? {
+    guard let account = song.account else { return nil }
+    return getPoolSongs(for: account).first { $0.song == song }?.entry
+  }
+
+  /// All taps on the heart ever, nil if unknown
+  public func getLikes(of song: Song) -> Int? { pool?.getLikes(of: song) }
+
+  /// Another address or no account anymore
+  func resetPool(for info: AccountInfo) {
+    pool?.reset(info)
+    // an answer on its way is for the old address
+    if refreshTasks[info] != nil { isRefreshNeeded.insert(info) }
+    lastRefresh[info] = nil
+  }
+
+  /// Returns the decision before
+  @discardableResult
+  func didDecide(_ decision: SuggestionDecision?, for song: Song) -> SuggestionDecision? {
+    guard let pool, let info = song.account?.info, pool.isOn(for: info) else { return nil }
+    let old = pool.getDecision(for: song)
+    pool.setDecision(decision, for: song)
+    NotificationCenter.default.post(name: .suggestionsChanged, object: nil)
+    return old
+  }
+
+  func getDecision(for song: Song) -> SuggestionDecision? { pool?.getDecision(for: song) }
+
+  func addLikes(_ count: Int, for song: Song) { pool?.addLikes(count, for: song) }
+
+  func setUnliked(_ isUnliked: Bool, for song: Song, likes: Int = 0) {
+    pool?.setUnliked(isUnliked, for: song, likes: likes)
+  }
+
+  func getUncountedLikes(of song: Song) -> Int { pool?.getUncountedLikes(of: song) ?? 0 }
+
+  /// Stays in the queue, but as a song like any other. Returns what `undoKeep` needs.
+  func keep(_ song: Song) -> Mark? {
+    let mark = state.marks[getKey(song)]
+    didUserChoose([song])
+    player?.notifyPlaylistUpdated()
+    return mark
+  }
+
+  func undoKeep(_ song: Song, mark: Mark?) {
+    let key = getKey(song)
+    var newState = state
+    newState.chosen.remove(key)
+    newState.marks[key] = mark
+    state = newState
+    player?.notifyPlaylistUpdated()
+  }
+
+  /// A rejected song is suggested again and loses its star. Returns what `undoBringBack` needs.
+  func bringBack(_ song: Song) -> (rating: Int, wasRejected: Bool) {
+    let key = getKey(song)
+    let old = (rating: getRating(song), wasRejected: state.rejected.contains(key))
+    state.rejected.remove(key)
+    if old.rating == 1 { setRating(0, of: song) }
+    return old
+  }
+
+  func undoBringBack(_ song: Song, old: (rating: Int, wasRejected: Bool)) {
+    if old.wasRejected { state.rejected.insert(getKey(song)) }
+    if old.rating == 1 { setRating(1, of: song) }
   }
 
   // MARK: Taking one out
@@ -586,14 +706,19 @@ public final class QueueSuggestions {
   // MARK: Refresh
 
   /// Asks the source for changes, unless that has been done recently
-  public func refresh(for account: Account?, isForced: Bool = false) {
+  public func refresh(for account: Account?, isForced: Bool = false, isAppOpened: Bool = false) {
     guard let account else { return }
     if !state.unsentRatings.isEmpty { Task { @MainActor in await sendRatings() } }
     let info = account.info
     if isForced { lastRefresh[info] = nil }
     let age = -(lastRefresh[info] ?? .distantPast).timeIntervalSinceNow
-    guard isOnlineCB(), age > SuggestionRules.refreshInterval, refreshTasks[info] == nil
-    else { return }
+    let interval = source.getRefreshInterval(for: account, isAppOpened: isAppOpened)
+    guard isOnlineCB(), age > interval else { return }
+    guard refreshTasks[info] == nil else {
+      // the answer that is on its way can be too old already
+      if isForced { isRefreshNeeded.insert(info) }
+      return
+    }
     lastRefresh[info] = Date()
     refreshTasks[info] = Task { @MainActor in
       let old = getSourceState(for: account)
@@ -603,11 +728,11 @@ public final class QueueSuggestions {
       } catch {
         os_log("Refresh failed: %s", log: log, type: .error, error.localizedDescription)
         // soon again, but not with every song while there is no connection
-        lastRefresh[info] = Date()
-          .addingTimeInterval(60 - SuggestionRules.refreshInterval)
+        lastRefresh[info] = Date().addingTimeInterval(60 - interval)
       }
       refreshTasks[info] = nil
       guard account.managedObject.managedObjectContext != nil else { return }
+      if isRefreshNeeded.remove(info) != nil { refresh(for: account, isForced: true) }
       if getSourceState(for: account) != old { didSourceChange() }
     }
   }
@@ -620,7 +745,9 @@ public final class QueueSuggestions {
 
   private func getSourceState(for account: Account) -> [String]? {
     guard source.isAvailable(for: account) else { return nil }
-    return source.getSuggestions(for: account).map { $0.song.id }
+    return source.getSuggestions(for: account).map { $0.song.id } +
+      getPoolSongs(for: account).map { "\($0.entry)" } +
+      getLeftSongs(for: account).map { "\($0.entry)" }
   }
 
   // MARK: Helper

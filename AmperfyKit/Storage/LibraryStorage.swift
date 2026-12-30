@@ -1844,6 +1844,17 @@ public class LibraryStorage: PlayableFileCachable {
     return songs?.lazy.compactMap { Song(managedObject: $0) }.first
   }
 
+  /// The title has to match exactly
+  func getSongs(for account: Account, title: String) -> [Song] {
+    let fetchRequest: NSFetchRequest<SongMO> = SongMO.fetchRequest()
+    fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+      getFetchPredicate(forAccount: account),
+      NSPredicate(format: "%K == %@", #keyPath(SongMO.title), NSString(string: title)),
+    ])
+    let songs = try? context.fetch(fetchRequest)
+    return songs?.map { Song(managedObject: $0) } ?? []
+  }
+
   // MARK: Radios
 
   public func getRadios(for account: Account) -> [Radio] {

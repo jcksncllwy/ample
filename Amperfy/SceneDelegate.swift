@@ -225,7 +225,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     AmperKit.shared.sendListeningReports()
     if let accountInfo = appDelegate.storage.settings.accounts.active {
       appDelegate.player.suggestions?
-        .refresh(for: appDelegate.storage.main.library.getAccount(info: accountInfo))
+        .refresh(
+          for: appDelegate.storage.main.library.getAccount(info: accountInfo),
+          isAppOpened: true
+        )
+      appDelegate.addSuggestedToLibrary(accountInfo)
     }
   }
 

@@ -152,8 +152,9 @@ class EntityPreviewActionBuilder {
       menuActions.append(UIMenu(options: .displayInline, children: ratingFavActions))
     }
     if let song = (entityContainer as? AbstractPlayable)?.asSong,
-       appDelegate.player.suggestions?.getMark(of: song) != nil, !isCurrentSong(song) {
-      menuActions.append(createSuggestionMenu(song: song))
+       appDelegate.player.suggestions?.getMark(of: song) != nil {
+      let menu = createSuggestionMenu(song: song)
+      if !menu.children.isEmpty { menuActions.append(menu) }
     }
     if isAddToPlaylist {
       elementHandlingActions.append(createAddToPlaylistAction())
@@ -578,11 +579,18 @@ class EntityPreviewActionBuilder {
 
   /// For a song that is in the queue as a suggestion
   private func createSuggestionMenu(song: Song) -> UIMenu {
-    var actions = [
-      UIAction(title: "Not for Me", image: .suggestionReject) { action in
+    var actions = [UIAction]()
+    if appDelegate.player.suggestions?.getPoolSong(of: song) != nil {
+      actions.append(UIAction(title: "Why This Song?", image: .suggestions) { _ in
+        self.appDelegate.showSuggestionReason(of: song)
+      })
+    }
+    // the current one has "Dislike"
+    if !isCurrentSong(song) {
+      actions.append(UIAction(title: "Not for Me", image: .suggestionReject) { _ in
         self.appDelegate.rejectSuggestion(song)
-      },
-    ]
+      })
+    }
     if appDelegate.player.suggestions?.isUpcoming(song) ?? false {
       actions.append(UIAction(title: "Remove from Queue", image: .suggestionRemove) { action in
         self.appDelegate.removeSuggestion(song)

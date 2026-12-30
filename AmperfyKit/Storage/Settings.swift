@@ -424,6 +424,13 @@ public struct AccountSetting: Sendable, Codable {
     set { _listeningServiceAddress = newValue }
   }
 
+  /// "Suggested" was added to the library once. Whoever hides it doesn't want it back.
+  private var _isSuggestedAddedToLibrary: Bool?
+  public var isSuggestedAddedToLibrary: Bool {
+    get { _isSuggestedAddedToLibrary ?? false }
+    set { _isSuggestedAddedToLibrary = newValue }
+  }
+
   private var _libraryDisplaySettings: LibraryDisplaySettings = .defaultSettings
   public var libraryDisplaySettings: LibraryDisplaySettings {
     get { _libraryDisplaySettings }

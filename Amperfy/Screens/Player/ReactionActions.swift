@@ -48,6 +48,18 @@ extension AppDelegate {
     showDislike(reaction)
   }
 
+  /// Stays in the library without being a favorite
+  func keepSuggestion(_ song: Song) {
+    guard let reaction = player.reactions?.keep(song) else { return }
+    Haptics.success.vibrate(isHapticsEnabled: storage.settings.user.isHapticsEnabled)
+    showReactionMessage("“\(song.title)” is in your library to stay", reaction: reaction)
+  }
+
+  func bringBackSuggestion(_ song: Song) {
+    guard let reaction = player.reactions?.bringBack(song) else { return }
+    showReactionMessage("“\(song.title)” is suggested again", reaction: reaction)
+  }
+
   /// From a menu or a list
   func like(_ song: Song) {
     guard let reaction = player.reactions?.like(song) else { return }

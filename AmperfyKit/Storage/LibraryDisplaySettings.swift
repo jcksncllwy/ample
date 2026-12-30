@@ -43,6 +43,7 @@ public enum LibraryDisplayType: Int, CaseIterable, Sendable {
   case newestAlbums = 12
   case recentAlbums = 13
   case radios = 14
+  case suggested = 15
 
   public static func createByDisplayName(name: String) -> LibraryDisplayType? {
     .allCases.first {
@@ -80,6 +81,8 @@ public enum LibraryDisplayType: Int, CaseIterable, Sendable {
       return "Recently Played Albums"
     case .radios:
       return "Radios"
+    case .suggested:
+      return "Suggested"
     }
   }
 
@@ -113,6 +116,8 @@ public enum LibraryDisplayType: Int, CaseIterable, Sendable {
       return UIImage.albumRecent
     case .radios:
       return UIImage.radio
+    case .suggested:
+      return UIImage.suggestions
     }
   }
 }
@@ -166,6 +171,15 @@ public struct LibraryDisplaySettings: Sendable, Codable {
       // Fallback to defaults if decoding produced no valid entries
       self = LibraryDisplaySettings(inUse: [])
     }
+  }
+
+  /// Shown from now on, below the favorite songs
+  public func adding(_ type: LibraryDisplayType) -> LibraryDisplaySettings {
+    guard !inUseTypes.contains(type) else { return self }
+    var order = order.filter { $0 != type }
+    let index = order.firstIndex(of: .favoriteSongs).map { $0 + 1 } ?? order.count
+    order.insert(type, at: index)
+    return LibraryDisplaySettings(order: order, inUse: inUseTypes.union([type]))
   }
 
   public func isVisible(libraryType: LibraryDisplayType) -> Bool {

@@ -53,6 +53,22 @@ struct SuggestionPicker {
   private var newOnes: ArraySlice<SuggestionCandidate>
   private var heardOnes: ArraySlice<SuggestionCandidate>
   private var isNewNext: Bool
+  /// Not nil if the source has already put them in order
+  private var ordered: ArraySlice<SuggestionCandidate>?
+
+  /// Candidates in the order to play them. Each comes up once a day.
+  init(
+    inOrder candidates: [SuggestionCandidate],
+    now: Date = Date(),
+    calendar: Calendar = .current
+  ) {
+    self.ordered = candidates.filter {
+      $0.lastTurn.map { !calendar.isDate($0, inSameDayAs: now) } ?? true
+    }[...]
+    self.newOnes = []
+    self.heardOnes = []
+    self.isNewNext = false
+  }
 
   /// `wasLastNew`: what the last suggestion in the queue was, nil without one
   init(
@@ -77,6 +93,7 @@ struct SuggestionPicker {
   }
 
   mutating func next() -> SuggestionCandidate? {
+    if ordered != nil { return ordered?.popFirst() }
     let candidate = isNewNext ? newOnes.popFirst() ?? heardOnes.popFirst() :
       heardOnes.popFirst() ?? newOnes.popFirst()
     if let candidate { isNewNext = !candidate.isNew }
