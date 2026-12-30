@@ -137,6 +137,8 @@ enum SuggestionWeaver {
     }
     // one that has been added at the very end still counts
     while end < upcoming.count, upcoming[end] { end += 1 }
+    // Going back moves the end back too. What is behind it has its suggestions already.
+    guard !upcoming[end...].contains(true) else { return [] }
 
     // Only behind the suggestions that are already there: a gap the user made stays
     let last = upcoming[..<end].lastIndex(of: true)

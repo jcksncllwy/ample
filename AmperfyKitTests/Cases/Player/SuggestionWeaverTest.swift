@@ -122,6 +122,13 @@ class SuggestionWeaverTest: XCTestCase {
     XCTAssertEqual(weave(queue, gap: 2), [])
   }
 
+  /// The user has gone back some songs
+  func testSuggestionsBeyondTheEnd_NothingIsAdded() {
+    var queue = plain(100)
+    for index in [44, 41] { queue.insert(true, at: index) }
+    XCTAssertEqual(weave(queue, since: 30), [])
+  }
+
   func testRemovedSuggestion_IsNotReplaced() {
     var queue = plain(39)
     for index in [30, 20, 10] { queue.insert(true, at: index) }
