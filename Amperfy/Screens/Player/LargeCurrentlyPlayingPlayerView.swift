@@ -150,9 +150,9 @@ class LargeCurrentlyPlayingPlayerView: UIView, UIGestureRecognizerDelegate {
   @IBOutlet
   weak var artistLabel: MarqueeLabel!
   @IBOutlet
-  weak var favoriteButton: UIButton!
+  weak var favoriteButton: ReactionButton!
   @IBOutlet
-  weak var optionsButton: UIButton!
+  weak var dislikeButton: ReactionButton!
 
   required init?(coder aDecoder: NSCoder) {
     super.init(coder: aDecoder)
@@ -170,6 +170,7 @@ class LargeCurrentlyPlayingPlayerView: UIView, UIGestureRecognizerDelegate {
 
   func prepare(toWorkOnRootView: PopupPlayerVC?) {
     rootView = toWorkOnRootView
+    rootView?.prepareReactionButtons(like: favoriteButton, dislike: dislikeButton)
     titleLabel.applyAmperfyStyle()
     albumLabel.applyAmperfyStyle()
     artistLabel.applyAmperfyStyle()
@@ -459,7 +460,7 @@ class LargeCurrentlyPlayingPlayerView: UIView, UIGestureRecognizerDelegate {
     )
     refreshSuggestionMark()
     rootView?.refreshFavoriteButton(button: favoriteButton)
-    rootView?.refreshOptionButton(button: optionsButton, rootView: rootView)
+    rootView?.refreshDislikeButton(button: dislikeButton)
     refreshRating()
     display(element: displayElement)
   }
@@ -504,12 +505,6 @@ class LargeCurrentlyPlayingPlayerView: UIView, UIGestureRecognizerDelegate {
   func artistNamePressed(_ sender: Any) {
     rootView?.displayArtistDetail()
     rootView?.displayPodcastDetail()
-  }
-
-  @IBAction
-  func favoritePressed(_ sender: Any) {
-    rootView?.favoritePressed()
-    rootView?.refreshFavoriteButton(button: favoriteButton)
   }
 }
 

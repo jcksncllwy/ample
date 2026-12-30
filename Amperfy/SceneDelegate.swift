@@ -105,6 +105,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     guard let windowScene = scene as? UIWindowScene else { return }
     window = UIWindow(windowScene: windowScene)
     appDelegate.window = window
+    window?.addGestureRecognizer(TouchObserver { [weak self] in
+      self?.appDelegate.player.reporter?.didTouch()
+    })
     // before the first screen is created, so that it starts with the right text size
     appDelegate.applyTextSize()
     var initialViewController: UIViewController?
@@ -219,6 +222,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
     appDelegate.quickActionsManager.handleSavedShortCutItemIfSaved()
     appDelegate.rebuildMainMenu()
+    AmperKit.shared.sendListeningReports()
     if let accountInfo = appDelegate.storage.settings.accounts.active {
       appDelegate.player.suggestions?
         .refresh(for: appDelegate.storage.main.library.getAccount(info: accountInfo))
@@ -315,5 +319,24 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
   func scene(_ scene: UIScene, didUpdate userActivity: NSUserActivity) {
     os_log("didUpdate userActivity: %s", log: self.log, type: .info, userActivity.activityType)
+  }
+}
+
+// MARK: - TouchObserver
+
+/// Notices that the phone is touched and leaves every touch to the views
+private class TouchObserver: UIGestureRecognizer {
+  private let onTouch: () -> ()
+
+  init(onTouch: @escaping () -> ()) {
+    self.onTouch = onTouch
+    super.init(target: nil, action: nil)
+    cancelsTouchesInView = false
+    delaysTouchesEnded = false
+  }
+
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+    onTouch()
+    state = .failed
   }
 }

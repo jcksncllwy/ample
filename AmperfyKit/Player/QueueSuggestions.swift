@@ -467,7 +467,8 @@ public final class QueueSuggestions {
 
   /// "Not for Me": rates the song with one star and takes it out of the queue
   @discardableResult
-  public func reject(_ song: Song, isNotifying: Bool = true) -> SuggestionRemoval {
+  func reject(_ song: Song, end: ListeningEnd = .other, isNotifying: Bool = true)
+    -> SuggestionRemoval {
     let removal = createRemoval(of: song, isRejection: true)
     let key = getKey(song)
     var newState = state
@@ -477,7 +478,9 @@ public final class QueueSuggestions {
     setRating(1, of: song)
 
     if isMusic {
-      if queueHandler.currentlyPlaying == song { player?.playNext() }
+      if queueHandler.currentlyPlaying == song {
+        player?.perform(end: end, control: .app) { player?.playNext() }
+      }
       queueHandler.removeFromContextQueue(onlyUpcoming: false) { $0 == song }
       if queueHandler.currentlyPlaying != song { state.marks[key] = nil }
     }

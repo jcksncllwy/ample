@@ -54,38 +54,24 @@ extension PopupPlayerVC {
     }
   }
 
-  func refreshOptionButton(button: UIButton, rootView: UIViewController?) {
-    var config = UIButton.Configuration.playerRound()
-    config.image = .ellipsis
-    config.baseForegroundColor = .label
-    button.isEnabled = true
-    button.configuration = config
-    button.accessibilityLabel = "Options"
-
-    if let currentlyPlaying = appDelegate.player.currentlyPlaying,
-       let rootView = rootView {
-      button.showsMenuAsPrimaryAction = true
-      button.menu = UIMenu.lazyMenu {
-        EntityPreviewActionBuilder(container: currentlyPlaying, on: rootView).createMenuActions()
-      }
-      button.isEnabled = true
-    } else {
-      button.isEnabled = false
-    }
-  }
-
   func refreshFavoriteButton(button: UIButton) {
+    button.accessibilityValue = nil
+    button.accessibilityCustomActions = nil
     var config = UIButton.Configuration.playerRound()
     switch player.playerMode {
     case .music:
       if let playableInfo = player.currentlyPlaying,
          playableInfo.isSong {
         config.image = playableInfo.isFavorite ? .heartFill : .heartEmpty
-        button.accessibilityLabel = playableInfo
-          .isFavorite ? "Remove from Favorites" : "Add to Favorites"
-        config.baseForegroundColor = appDelegate.storage.settings.user
-          .isOnlineMode ? .redHeart : .label
-        button.isEnabled = appDelegate.storage.settings.user.isOnlineMode
+        config.baseForegroundColor = .redHeart
+        // also offline: the server gets it later
+        button.isEnabled = true
+        refreshLikeAccessibility(button: button)
+        // it keeps its look while it is being hammered
+        if heartFeedback.isActive, playableInfo.isFavorite {
+          HeartFeedback.fill(button)
+          return
+        }
       } else if let playableInfo = player.currentlyPlaying,
                 let radio = playableInfo.asRadio {
         config.image = .followLink
@@ -94,7 +80,7 @@ extension PopupPlayerVC {
         button.isEnabled = radio.siteURL != nil
       } else {
         config.image = .heartEmpty
-        button.accessibilityLabel = "Add to Favorites"
+        button.accessibilityLabel = "Like"
         config.baseForegroundColor = .redHeart
         button.isEnabled = false
       }

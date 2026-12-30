@@ -99,11 +99,11 @@ class PlayerControlView: UIView {
     optionsButton.imageView?.tintColor = .label
     airplayButton.accessibilityLabel = "AirPlay"
     volumeButton.accessibilityLabel = "Volume"
-    optionsButton.accessibilityLabel = "Player Options"
+    optionsButton.accessibilityLabel = "Options"
     refreshPlayer()
     playerHandler?.refreshPlayerOptions(
       optionsButton: optionsButton,
-      menuCreateCB: createPlayerOptionsMenu
+      menuCreateCB: createOptionsMenu
     )
 
     registerForTraitChanges(
@@ -212,7 +212,7 @@ class PlayerControlView: UIView {
     playerHandler?.refreshDisplayPlaylistButton(displayPlaylistButton: displayPlaylistButton)
     playerHandler?.refreshPlayerOptions(
       optionsButton: optionsButton,
-      menuCreateCB: createPlayerOptionsMenu
+      menuCreateCB: createOptionsMenu
     )
   }
 
@@ -289,6 +289,37 @@ class PlayerControlView: UIView {
       image: .sparkles,
       children: availableTypes
     )
+  }
+
+  /// Everything about the current song, and the options of the player one level below
+  func createOptionsMenu() -> [UIMenuElement] {
+    let playerOptions = UIMenu(
+      title: "Player Options",
+      image: .ellipsis,
+      children: createPlayerOptionsMenu()
+    )
+    guard let currentlyPlaying = player.currentlyPlaying, let rootView else {
+      return playerOptions.children
+    }
+    var songActions = EntityPreviewActionBuilder(container: currentlyPlaying, on: rootView)
+      .createMenuActions()
+    let count = currentlyPlaying.asSong
+      .map { player.reactions?.getLikeCount(of: $0) ?? 0 } ?? 0
+    // The title only shows up at a section that holds no other sections. The options of the
+    // player come first: further down, they could only be found by scrolling.
+    var firstActions = [UIMenuElement]()
+    if let first = songActions.first as? UIMenu, first.options.contains(.displayInline) {
+      firstActions = first.children
+      songActions.removeFirst()
+    }
+    return [
+      UIMenu(
+        title: count > 0 ? "\(currentlyPlaying.title) · \(AppDelegate.formatLikes(count))" :
+          currentlyPlaying.title,
+        options: .displayInline,
+        children: [playerOptions] + firstActions
+      ),
+    ] + songActions
   }
 
   func createPlayerOptionsMenu() -> [UIMenuElement] {

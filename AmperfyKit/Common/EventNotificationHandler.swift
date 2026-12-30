@@ -47,6 +47,12 @@ extension Notification.Name {
   // suggestions became available, unavailable or changed
   public static let suggestionsChanged = Notification
     .Name(rawValue: "de.amperfy.suggestions.changed")
+  // a song became a favorite or is none anymore, by the user's doing
+  public static let songFavoriteChanged = Notification
+    .Name(rawValue: "de.amperfy.song.favorite.changed")
+  // listening events were recorded or sent
+  public static let listeningReportsChanged = Notification
+    .Name(rawValue: "de.amperfy.listening.reports.changed")
 }
 
 // MARK: - DownloadNotification

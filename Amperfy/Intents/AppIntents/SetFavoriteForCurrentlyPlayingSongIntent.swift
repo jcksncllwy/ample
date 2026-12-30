@@ -96,13 +96,10 @@ struct SetFavoriteForCurrentlyPlayingSongIntent: AppIntent {
       )
     }
 
-    do {
-      if let accountInfo = currentlyPlaying.account?.info {
-        let librarySyncer = appDelegate.getMeta(accountInfo).librarySyncer
-        try await currentlyPlaying.remoteToggleFavorite(syncer: librarySyncer)
-      }
-    } catch {
-      throw AmperfyAppIntentError.serverSyncFailed
+    if isFavoriteBool {
+      appDelegate.player.reactions?.like(song)
+    } else {
+      appDelegate.player.reactions?.removeFavorite(song)
     }
     return .result(
       dialog: IntentDialog(stringLiteral: dialog),

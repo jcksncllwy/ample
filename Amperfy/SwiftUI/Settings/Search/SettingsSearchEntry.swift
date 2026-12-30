@@ -422,6 +422,24 @@ extension SettingsSearchEntry {
     ),
     .init(
       page: .player,
+      title: "Listening Reports",
+      sectionText: "Ample reports what you play, like and dislike to a service of your own at this address, and to nobody else. Without an address, nothing is recorded or sent.",
+      keywords: "service address server url history events"
+    ),
+    .init(
+      page: .player,
+      title: "Report Status",
+      sectionText: "Ample reports what you play, like and dislike to a service of your own at this address, and to nobody else. Without an address, nothing is recorded or sent.",
+      keywords: "service connection arrived problem"
+    ),
+    .init(
+      page: .player,
+      title: "Waiting to Be Sent",
+      sectionText: "Ample reports what you play, like and dislike to a service of your own at this address, and to nobody else. Without an address, nothing is recorded or sent.",
+      keywords: "unsent events queue offline"
+    ),
+    .init(
+      page: .player,
       title: "Cellular Streaming\nFormat (Transcoding)",
       sectionText: "Select a transcoding format for streaming while using Cellular. Transcoding is recommended for better compatibility.",
       keywords: "mobile data 4G 5G LTE codec quality mp3 raw original"

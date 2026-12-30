@@ -463,7 +463,7 @@ extension CarPlaySceneDelegate {
           guard let self = self else { completion(); return }
           let songs = genre.playables.filterCached(dependigOn: onlyCached || isOfflineMode)
           let genrePlayContext = PlayContext(name: genre.name, playables: songs)
-          appDelegate.player.play(context: genrePlayContext)
+          appDelegate.player.from(.car).play(context: genrePlayContext)
           displayNowPlaying {}
           completion()
         }
@@ -540,7 +540,7 @@ extension CarPlaySceneDelegate {
     let listItem = CPListItem(text: text, detailText: nil, image: img)
     listItem.handler = { [weak self] item, completion in
       guard let self = self else { completion(); return }
-      appDelegate.player.play(context: playContext.getWithShuffledIndex())
+      appDelegate.player.from(.car).play(context: playContext.getWithShuffledIndex())
       displayNowPlaying {
         completion()
       }
@@ -563,7 +563,7 @@ extension CarPlaySceneDelegate {
     let listItem = CPListItem(text: text, detailText: nil, image: img)
     listItem.handler = { [weak self] item, completion in
       guard let self = self else { completion(); return }
-      appDelegate.player.playShuffled(context: playContext)
+      appDelegate.player.from(.car).playShuffled(context: playContext)
       displayNowPlaying {
         completion()
       }
@@ -582,7 +582,7 @@ extension CarPlaySceneDelegate {
     )
     listItem.handler = { [weak self] item, completion in
       guard let self = self else { completion(); return }
-      appDelegate.player.play(context: PlayContext(containable: episode))
+      appDelegate.player.from(.car).play(context: PlayContext(containable: episode))
       displayNowPlaying {
         completion()
       }
@@ -626,7 +626,7 @@ extension CarPlaySceneDelegate {
     ]
     listItem.handler = { [weak self] item, completion in
       guard let self = self else { completion(); return }
-      appDelegate.player.play(context: playContext)
+      appDelegate.player.from(.car).play(context: playContext)
       displayNowPlaying {
         completion()
       }
@@ -651,7 +651,7 @@ extension CarPlaySceneDelegate {
       name: "Random\(onlyCached ? " Cached" : "") Songs",
       playables: songs
     )
-    appDelegate.player.playShuffled(context: playContext)
+    appDelegate.player.from(.car).playShuffled(context: playContext)
     displayNowPlaying {}
   }
 
@@ -674,7 +674,7 @@ extension CarPlaySceneDelegate {
       name: "Random\(onlyCached ? " Cached" : "") Albums",
       playables: appDelegate.player.withoutSuggestions(songs)
     )
-    appDelegate.player.play(context: playContext)
+    appDelegate.player.from(.car).play(context: playContext)
     displayNowPlaying {}
   }
 }

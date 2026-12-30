@@ -73,6 +73,16 @@ struct PlayerSettingsView: View {
   private var playlists = [PlaylistItem]()
   @State
   private var suggestionPlaylistName = "None"
+  @State
+  private var serviceAddress = ""
+  @State
+  private var reportState = ""
+  @State
+  private var isReportProblem = false
+  @State
+  private var waitingReports = 0
+  @FocusState
+  private var isAddressFocused: Bool
 
   private var account: Account? {
     settings.activeAccountInfo.map { appDelegate.storage.main.library.getAccount(info: $0) }
@@ -99,6 +109,52 @@ struct PlayerSettingsView: View {
     appDelegate.player.suggestions?.didSourceChange()
     appDelegate.player.suggestions?.refresh(for: account, isForced: true)
     refreshSuggestions()
+  }
+
+  private var reports: ListeningReports? {
+    settings.activeAccountInfo.flatMap { appDelegate.player.reporter?.getReports(for: $0) }
+  }
+
+  private var savedServiceAddress: String {
+    settings.activeAccountInfo.map {
+      appDelegate.storage.settings.accounts.getSetting($0).read.listeningServiceAddress
+    } ?? ""
+  }
+
+  private func saveServiceAddress() {
+    let address = serviceAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+    serviceAddress = address
+    guard let info = settings.activeAccountInfo, address != savedServiceAddress else { return }
+    appDelegate.storage.settings.accounts.updateSetting(info) {
+      $0.listeningServiceAddress = address
+    }
+    reports?.didAddressChange()
+    refreshReports()
+  }
+
+  private func refreshReports() {
+    guard let reports else { return }
+    waitingReports = reports.waitingCount
+    isReportProblem = false
+    guard reports.isOn else {
+      isReportProblem = !savedServiceAddress.isEmpty
+      reportState = isReportProblem ? "Not a valid address" : "Off"
+      return
+    }
+    if let problem = reports.status.problem {
+      isReportProblem = true
+      reportState = switch problem {
+      case .unreachable: "Service not reached"
+      case .addressNotAccepted: "Address not accepted"
+      case .notUnderstood: "Service can’t read the reports"
+      }
+    } else if let date = reports.status.lastArrival {
+      reportState = "Arrived \(date.formatted(.relative(presentation: .named)))"
+    } else if reports.status.lastSuccess != nil {
+      reportState = "Connected, nothing sent yet"
+    } else {
+      reportState = "Nothing sent yet"
+    }
   }
 
   private func updateCacheFormat(_ format: CacheTranscodingFormatPreference) {
@@ -171,6 +227,43 @@ struct PlayerSettingsView: View {
             }
           },
           footer: "Shuffle can mix in the songs of this playlist. They are marked with a sparkle and stay out of all other shuffles unless they are favorites. A playlist named “Suggested” is used automatically."
+        )
+
+        SettingsSection(
+          content: {
+            SettingsRow(title: "Listening Reports", orientation: .vertical) {
+              TextField("Service address", text: $serviceAddress)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+                .submitLabel(.done)
+                .focused($isAddressFocused)
+                .onSubmit { saveServiceAddress() }
+                .onChange(of: isAddressFocused) { _, isFocused in
+                  if !isFocused { saveServiceAddress() }
+                }
+            }
+            SettingsRow(title: "Report Status") {
+              Text(reportState)
+                .foregroundColor(isReportProblem ? .red : .secondary)
+                .multilineTextAlignment(.trailing)
+            }
+            SettingsRow(title: "Waiting to Be Sent") {
+              Text("\(waitingReports)")
+                .foregroundColor(.secondary)
+            }
+            if let reports, reports.status.refusedCount > 0 {
+              Text(
+                [
+                  "\(reports.status.refusedCount) refused by the service",
+                  reports.status.lastRefusal,
+                ]
+                .compactMap { $0 }.joined(separator: ": ")
+              )
+              .foregroundColor(.secondary)
+            }
+          },
+          footer: "Ample reports what you play, like and dislike to a service of your own at this address, and to nobody else. Without an address, nothing is recorded or sent."
         )
 
         // Streaming Format Settings
@@ -264,6 +357,13 @@ struct PlayerSettingsView: View {
       appDelegate.userStatistics.visited(.settingsPlayer)
       refreshSuggestions()
       appDelegate.player.suggestions?.refresh(for: account)
+      serviceAddress = savedServiceAddress
+      refreshReports()
+      reports?.check()
+    }
+    .onDisappear { saveServiceAddress() }
+    .onReceive(NotificationCenter.default.publisher(for: .listeningReportsChanged)) { _ in
+      refreshReports()
     }
     .onReceive(NotificationCenter.default.publisher(for: .suggestionsChanged)) { _ in
       refreshSuggestions()

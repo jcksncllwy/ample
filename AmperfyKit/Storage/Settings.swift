@@ -416,6 +416,14 @@ public struct AccountSetting: Sendable, Codable {
     set { _suggestionPlaylistId = newValue }
   }
 
+  /// Address of the service that gets the listening events. Empty: nothing is recorded or sent
+  // optional: settings stored before this property existed must still decode
+  private var _listeningServiceAddress: String?
+  public var listeningServiceAddress: String {
+    get { _listeningServiceAddress ?? "" }
+    set { _listeningServiceAddress = newValue }
+  }
+
   private var _libraryDisplaySettings: LibraryDisplaySettings = .defaultSettings
   public var libraryDisplaySettings: LibraryDisplaySettings {
     get { _libraryDisplaySettings }

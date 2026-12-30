@@ -73,33 +73,30 @@
                             <fontDescription key="fontDescription" type="system" pointSize="17"/>
                         </variation>
                     </label>
-                    <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" preferredBehavioralStyle="pad" translatesAutoresizingMaskIntoConstraints="NO" id="FXO-Ca-aCo" userLabel="Favorite">
-                        <rect key="frame" x="291" y="32" width="30" height="30"/>
+                    <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" preferredBehavioralStyle="pad" translatesAutoresizingMaskIntoConstraints="NO" id="FXO-Ca-aCo" userLabel="Thumbs Down" customClass="ReactionButton" customModule="Amperfy">
+                        <rect key="frame" x="291" y="32" width="36" height="36"/>
                         <constraints>
                             <constraint firstAttribute="width" secondItem="FXO-Ca-aCo" secondAttribute="height" multiplier="1:1" id="idH-Fa-pXm"/>
-                            <constraint firstAttribute="width" constant="30" id="oSn-dK-3Qt"/>
+                            <constraint firstAttribute="width" constant="36" id="oSn-dK-3Qt"/>
                         </constraints>
                         <color key="tintColor" systemColor="systemRedColor"/>
                         <state key="normal" title="Button"/>
                         <buttonConfiguration key="configuration" style="gray" buttonSize="small">
-                            <imageReference key="image" image="heart" catalog="system" symbolScale="medium"/>
+                            <imageReference key="image" image="hand.thumbsdown" catalog="system" symbolScale="medium"/>
                             <backgroundConfiguration key="background"/>
                         </buttonConfiguration>
-                        <connections>
-                            <action selector="favoritePressed:" destination="gve-H7-PxP" eventType="touchUpInside" id="nof-ey-DEY"/>
-                        </connections>
                     </button>
-                    <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" preferredBehavioralStyle="pad" translatesAutoresizingMaskIntoConstraints="NO" id="awQ-BG-bfX" userLabel="Options">
-                        <rect key="frame" x="329" y="32" width="30" height="30"/>
+                    <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" preferredBehavioralStyle="pad" translatesAutoresizingMaskIntoConstraints="NO" id="awQ-BG-bfX" userLabel="Heart" customClass="ReactionButton" customModule="Amperfy">
+                        <rect key="frame" x="329" y="32" width="36" height="36"/>
                         <constraints>
                             <constraint firstAttribute="width" secondItem="awQ-BG-bfX" secondAttribute="height" multiplier="1:1" id="HZS-GE-WzW"/>
                             <constraint firstAttribute="width" secondItem="awQ-BG-bfX" secondAttribute="height" multiplier="1:1" id="lKy-Ga-jMH"/>
-                            <constraint firstAttribute="width" constant="30" id="ydC-a9-gOI"/>
+                            <constraint firstAttribute="width" constant="36" id="ydC-a9-gOI"/>
                         </constraints>
                         <color key="tintColor" systemColor="labelColor"/>
                         <state key="normal" title="Button"/>
                         <buttonConfiguration key="configuration" style="gray" buttonSize="small">
-                            <imageReference key="image" image="ellipsis" catalog="system" symbolScale="medium"/>
+                            <imageReference key="image" image="heart" catalog="system" symbolScale="medium"/>
                             <backgroundConfiguration key="background"/>
                         </buttonConfiguration>
                     </button>
@@ -113,7 +110,7 @@
                     <constraint firstItem="gmN-OC-LuP" firstAttribute="bottom" secondItem="vJs-cv-sQf" secondAttribute="bottom" id="8Tb-0K-Q41"/>
                     <constraint firstItem="O9L-T9-lNw" firstAttribute="leading" secondItem="xdv-qI-JIo" secondAttribute="leading" id="8eA-9D-Ncn"/>
                     <constraint firstItem="3q7-oA-9sM" firstAttribute="leading" secondItem="BqX-0l-UXJ" secondAttribute="leading" id="AjR-gn-cfi"/>
-                    <constraint firstItem="awQ-BG-bfX" firstAttribute="leading" secondItem="FXO-Ca-aCo" secondAttribute="trailing" constant="8" id="C59-7r-Oj5"/>
+                    <constraint firstItem="awQ-BG-bfX" firstAttribute="leading" secondItem="FXO-Ca-aCo" secondAttribute="trailing" constant="24" id="C59-7r-Oj5"/>
                     <constraint firstItem="O9L-T9-lNw" firstAttribute="bottom" secondItem="xdv-qI-JIo" secondAttribute="bottom" id="EQO-YY-1tc"/>
                     <constraint firstItem="BqX-0l-UXJ" firstAttribute="top" secondItem="3q7-oA-9sM" secondAttribute="top" id="Ekr-0Y-5qx"/>
                     <constraint firstItem="O9L-T9-lNw" firstAttribute="top" secondItem="xdv-qI-JIo" secondAttribute="top" id="GE8-PE-KdW"/>
@@ -142,8 +139,8 @@
             <connections>
                 <outlet property="artistLabel" destination="O9L-T9-lNw" id="fta-WU-Qep"/>
                 <outlet property="artworkImage" destination="vJs-cv-sQf" id="Fu8-Kn-hgM"/>
-                <outlet property="favoriteButton" destination="FXO-Ca-aCo" id="OxE-u5-ilO"/>
-                <outlet property="optionsButton" destination="awQ-BG-bfX" id="fIf-6E-or5"/>
+                <outlet property="dislikeButton" destination="FXO-Ca-aCo" id="OxE-u5-ilO"/>
+                <outlet property="favoriteButton" destination="awQ-BG-bfX" id="fIf-6E-or5"/>
                 <outlet property="titleLabel" destination="BqX-0l-UXJ" id="YaU-Lk-sSE"/>
             </connections>
             <point key="canvasLocation" x="53.600000000000001" y="-152.02398800599701"/>
@@ -158,7 +155,7 @@
         </designable>
     </designables>
     <resources>
-        <image name="ellipsis" catalog="system" width="128" height="37"/>
+        <image name="hand.thumbsdown" catalog="system" width="126" height="128"/>
         <image name="heart" catalog="system" width="128" height="107"/>
         <systemColor name="labelColor">
             <color white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>

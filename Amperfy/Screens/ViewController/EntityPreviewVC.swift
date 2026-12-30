@@ -138,8 +138,10 @@ class EntityPreviewActionBuilder {
     if !gotoActions.isEmpty {
       menuActions.append(UIMenu(options: .displayInline, children: gotoActions))
     }
-    if let libraryEntity = entityContainer as? AbstractLibraryEntity, entityContainer.isFavoritable,
-       appDelegate.storage.settings.user.isOnlineMode {
+    if let song = (entityContainer as? AbstractPlayable)?.asSong {
+      ratingFavActions.append(contentsOf: createLikeActions(song: song))
+    } else if let libraryEntity = entityContainer as? AbstractLibraryEntity,
+              entityContainer.isFavoritable, appDelegate.storage.settings.user.isOnlineMode {
       ratingFavActions.append(createFavoriteMenu(libraryEntity: libraryEntity))
     }
     if let libraryEntity = entityContainer as? AbstractLibraryEntity, entityContainer.isRateable,
@@ -150,7 +152,7 @@ class EntityPreviewActionBuilder {
       menuActions.append(UIMenu(options: .displayInline, children: ratingFavActions))
     }
     if let song = (entityContainer as? AbstractPlayable)?.asSong,
-       appDelegate.player.suggestions?.getMark(of: song) != nil {
+       appDelegate.player.suggestions?.getMark(of: song) != nil, !isCurrentSong(song) {
       menuActions.append(createSuggestionMenu(song: song))
     }
     if isAddToPlaylist {
@@ -512,6 +514,43 @@ class EntityPreviewActionBuilder {
         self.appDelegate.player.appendPodcastQueue(playables: self.entityPlayables)
       },
     ])
+  }
+
+  private func isCurrentSong(_ song: Song) -> Bool {
+    appDelegate.player.currentlyPlaying == song
+  }
+
+  /// The current song has them in the menu too, for all who can't use its buttons
+  private func createLikeActions(song: Song) -> [UIAction] {
+    var actions = [UIAction]()
+    let count = appDelegate.player.reactions?.getLikeCount(of: song) ?? 0
+    if count > 0 {
+      actions.append(UIAction(
+        title: AppDelegate.getTakeBackTitle(count), image: .heartSlash
+      ) { _ in
+        self.appDelegate.takeBackLikes(of: song)
+        self.reloadRootView()
+      })
+    }
+    actions.append(
+      song.isFavorite ?
+        UIAction(title: "Remove from Favorites", image: .heartSlash) { _ in
+          self.appDelegate.removeFavorite(song)
+          self.reloadRootView()
+        } :
+        UIAction(title: "Add to Favorites", image: .heartEmpty) { _ in
+          self.appDelegate.like(song)
+          self.reloadRootView()
+        }
+    )
+    if isCurrentSong(song), appDelegate.player.reactions?.getTarget() != nil {
+      actions.append(UIAction(title: "Dislike", image: .suggestionReject) { _ in
+        // the menu can have been open for a while
+        guard self.isCurrentSong(song) else { return }
+        self.appDelegate.dislikeCurrentSong()
+      })
+    }
+    return actions
   }
 
   private func createFavoriteMenu(libraryEntity: AbstractLibraryEntity) -> UIAction {

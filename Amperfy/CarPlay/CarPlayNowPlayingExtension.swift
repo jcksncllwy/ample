@@ -56,20 +56,10 @@ extension CarPlaySceneDelegate {
             image: isFavorite ? .heartFill : .heartEmpty,
             handler: { [weak self] button in
               guard let self = self else { return }
-              guard let playableInfo = appDelegate.player.currentlyPlaying,
-                    let account = playableInfo.account else { return }
-              Task { @MainActor in
-                do {
-                  try await playableInfo
-                    .remoteToggleFavorite(
-                      syncer: self.appDelegate
-                        .getMeta(account.info).librarySyncer
-                    )
-                } catch {
-                  self.appDelegate.eventLogger.report(topic: "Toggle Favorite", error: error)
-                }
-                self.configureNowPlayingTemplate()
-              }
+              guard let song = appDelegate.player.currentlyPlaying?.asSong else { return }
+              // like the heart in the player, it only ever adds
+              appDelegate.player.reactions?.like(song)
+              configureNowPlayingTemplate()
             }
           )
         )
@@ -208,7 +198,7 @@ extension CarPlaySceneDelegate: CPNowPlayingTemplateObserver {
     )
     listItem.handler = { [weak self] item, completion in
       guard let self = self else { completion(); return }
-      appDelegate.player.play(playerIndex: playerIndex)
+      appDelegate.player.from(.car).play(playerIndex: playerIndex)
       Task { @MainActor in
         guard let _ = try? await interfaceController?.popTemplate(animated: true) else { return }
         completion()

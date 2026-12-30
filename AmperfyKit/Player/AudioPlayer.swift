@@ -69,9 +69,17 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   }
 
   weak var suggestions: QueueSuggestions?
+  var reporter: ListeningReporter?
+  /// What the user is doing right now that can end the current song
+  private var userEnd: (end: ListeningEnd, control: ListeningControl?)?
+  /// The same while autoplay is looking for the next song
+  private var waitingUserEnd: (end: ListeningEnd, control: ListeningControl?)?
   var autoplayFiller: AutoplayQueueFiller?
   private var autoplayWait = AutoplayWait.no {
-    didSet { updateAutoplayBackgroundActivity() }
+    didSet {
+      if autoplayWait != .nextSong { waitingUserEnd = nil }
+      updateAutoplayBackgroundActivity()
+    }
   }
 
   private var autoplayRefillTask: Task<(), Never>?
@@ -133,7 +141,42 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
     notifyItemStartedPlayingFromBeginning()
   }
 
+  // MARK: - Listening reports
+
+  /// Everything the user does that can end a song has to go through here. All other ends are
+  /// unknown ones, so that nothing but a press of Next can look like one.
+  func perform(end: ListeningEnd, control: ListeningControl?, _ action: () -> ()) {
+    guard userEnd == nil else {
+      // part of a larger action
+      action()
+      return
+    }
+    userEnd = (end, control)
+    action()
+    if autoplayWait == .nextSong { waitingUserEnd = userEnd }
+    userEnd = nil
+  }
+
+  /// Tells the reporter where the song is
+  func updateReporter() {
+    // before that, the position still belongs to the song before
+    guard reporter?.current != nil, backendAudioPlayer.canBeContinued else { return }
+    reporter?.didReach(
+      position: backendAudioPlayer.elapsedTime,
+      duration: backendAudioPlayer.duration,
+      isPlaying: backendAudioPlayer.isPlaying
+    )
+  }
+
+  /// Call before the queue changes: the report says how the song was played
+  func endPlay() {
+    updateReporter()
+    reporter?.endPlay(userEnd?.end ?? .other, control: userEnd?.control)
+  }
+
   private func insertIntoPlayer(playable: AbstractPlayable) {
+    updateReporter()
+    reporter?.willStart(playable, end: userEnd?.end, control: userEnd?.control)
     userStatistics.playedItem(
       repeatMode: playerStatus.repeatMode,
       isShuffle: playerStatus.isShuffle
@@ -145,11 +188,14 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       playbackRate: playerStatus.playbackRate,
       autoStartPlayback: !settings.user.isPlaybackStartOnlyOnPlay
     )
+    updateReporter()
     suggestions?.didStartSong()
   }
 
   // BackendAudioPlayerNotifiable
   func notifyItemPreparationFinished() {
+    // offline and not downloaded, or of an unknown format
+    if backendAudioPlayer.isStopped { reporter?.didFail() }
     handleRadioStartIfNeeded()
     notifyItemStartedPlayingFromBeginning()
     notifyItemStartedPlaying()
@@ -157,6 +203,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
 
   // BackendAudioPlayerNotifiable
   func didItemFinishedPlaying() {
+    reporter?.didFinish()
     if let trackedSong, trackedSong == currentlyPlaying, listeningTracker.finish() {
       autoplayFiller?.markAsListened(trackedSong)
     }
@@ -189,6 +236,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       }
     } else {
       backendAudioPlayer.continuePlay()
+      updateReporter()
       notifyItemStartedPlaying()
     }
   }
@@ -344,6 +392,8 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       notifyPlaylistUpdated()
     }
     guard autoplayWait == .nextSong else { return }
+    userEnd = waitingUserEnd
+    defer { userEnd = nil }
     autoplayWait = .no
     if let nextPlayerIndex {
       play(playerIndex: nextPlayerIndex)
@@ -416,12 +466,14 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       stopButRemainIndex()
     } else {
       backendAudioPlayer.pause()
+      updateReporter()
       notifyItemPaused()
     }
   }
 
   // BackendAudioPlayerNotifiable
   func stop() {
+    endPlay()
     cancelAutoplay()
     backendAudioPlayer.stop()
     playerStatus.stop()
@@ -429,6 +481,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   }
 
   func stopButRemainIndex() {
+    endPlay()
     cancelAutoplay()
     backendAudioPlayer.stop()
     notifyPlayerStopped()
@@ -468,6 +521,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
 
   // BackendAudioPlayerNotifiable
   func didElapsedTimeChange() {
+    updateReporter()
     notifyElapsedTimeChanged()
     updateAutoplay()
     if let currentItem = currentlyPlaying {
@@ -526,6 +580,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
 
   // BackendAudioPlayerNotifiable
   func notifyErrorOccurred(error: Error) {
+    reporter?.didFail()
     // Radios are live streams and can't be seeked, they just reconnect.
     let resumeTime = backendAudioPlayer.elapsedTimeBeforeErrorOccurred
     if let playable = currentlyPlaying, !playable.isRadio, resumeTime > 0 {

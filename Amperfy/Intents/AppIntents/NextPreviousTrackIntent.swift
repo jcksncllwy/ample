@@ -45,11 +45,11 @@ struct NextPreviousTrackIntent: AppIntent {
   func perform() async throws -> some IntentResult {
     switch nextPreviousMode {
     case .next:
-      appDelegate.player.playNext()
+      appDelegate.player.from(.siri).playNext()
     case .previousOrReplay:
-      appDelegate.player.playPreviousOrReplay()
+      appDelegate.player.from(.siri).playPreviousOrReplay()
     case .previous:
-      appDelegate.player.playPrevious()
+      appDelegate.player.from(.siri).playPrevious()
     }
     return .result()
   }

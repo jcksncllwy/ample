@@ -113,6 +113,7 @@ struct AccountSettingsView: View {
         .forEach { HTTPCookieStorage.shared.deleteCookie($0) }
     }
 
+    appDelegate.player.reporter?.logout(accountInfo)
     // delete cached files
     CacheFileManager.shared.deleteAccountCache(accountInfo: accountInfo)
     // reset login credentials -> at new start the login view is presented to auth and resync library

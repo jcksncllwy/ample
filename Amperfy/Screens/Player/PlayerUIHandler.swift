@@ -311,7 +311,9 @@ class PlayerUIHandler: NSObject {
     menuCreateCB: @escaping () -> [UIMenuElement]
   ) {
     optionsButton?.showsMenuAsPrimaryAction = true
-    optionsButton?.menu = UIMenu.lazyMenu(title: "Player Options") {
+    // from top to bottom, wherever the menu opens
+    optionsButton?.preferredMenuElementOrder = .fixed
+    optionsButton?.menu = UIMenu.lazyMenu {
       menuCreateCB()
     }
   }

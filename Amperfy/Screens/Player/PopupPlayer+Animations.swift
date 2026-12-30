@@ -39,14 +39,14 @@ extension PopupPlayerVC {
     var containerToDisapper: UIView?
     var detailsContainerToDisapper: UIView?
     var favoriteToDisapper: UIView?
-    var optionsToDisapper: UIView?
+    var dislikeToDisapper: UIView?
 
     var viewToApper: UIView?
     var artworkToApper: UIView?
     var containerToApper: UIView?
     var detailsContainerToApper: UIView?
     var favoriteToApper: UIView?
-    var optionsToApper: UIView?
+    var dislikeToApper: UIView?
 
     switch displayStyle {
     case .compact:
@@ -55,13 +55,13 @@ extension PopupPlayerVC {
       containerToDisapper = largeCurrentlyPlayingView
       detailsContainerToDisapper = largeCurrentlyPlayingView?.detailsContainer
       favoriteToDisapper = largeCurrentlyPlayingView?.favoriteButton
-      optionsToDisapper = largeCurrentlyPlayingView?.optionsButton
+      dislikeToDisapper = largeCurrentlyPlayingView?.dislikeButton
       viewToApper = tableView
       artworkToApper = currentlyPlayingTableCell?.artworkImage
       containerToApper = currentlyPlayingTableCell
       detailsContainerToApper = currentlyPlayingTableCell
       favoriteToApper = currentlyPlayingTableCell?.favoriteButton
-      optionsToApper = currentlyPlayingTableCell?.optionsButton
+      dislikeToApper = currentlyPlayingTableCell?.dislikeButton
       scrollToCurrentlyPlayingRow()
       currentlyPlayingTableCell?.refresh()
     case .large:
@@ -70,13 +70,13 @@ extension PopupPlayerVC {
       containerToDisapper = currentlyPlayingTableCell
       detailsContainerToDisapper = currentlyPlayingTableCell
       favoriteToDisapper = currentlyPlayingTableCell?.favoriteButton
-      optionsToDisapper = currentlyPlayingTableCell?.optionsButton
+      dislikeToDisapper = currentlyPlayingTableCell?.dislikeButton
       viewToApper = largePlayerPlaceholderView
       artworkToApper = largeCurrentlyPlayingView?.artworkImage
       containerToApper = largeCurrentlyPlayingView
       detailsContainerToApper = largeCurrentlyPlayingView?.detailsContainer
       favoriteToApper = largeCurrentlyPlayingView?.favoriteButton
-      optionsToApper = largeCurrentlyPlayingView?.optionsButton
+      dislikeToApper = largeCurrentlyPlayingView?.dislikeButton
       largeCurrentlyPlayingView?.refresh()
     }
 
@@ -91,8 +91,8 @@ extension PopupPlayerVC {
             let detailsContainerToApper = detailsContainerToApper,
             let favoriteToDisapper = favoriteToDisapper,
             let favoriteToApper = favoriteToApper,
-            let optionsToDisapper = optionsToDisapper,
-            let optionsToApper = optionsToApper
+            let dislikeToDisapper = dislikeToDisapper,
+            let dislikeToApper = dislikeToApper
       else { return }
 
       // 1. Force autolayout to layout
@@ -138,25 +138,25 @@ extension PopupPlayerVC {
         targetFrame: favoriteTargetFrame
       )
 
-      optionsToApper.layoutIfNeeded()
-      var optionsSourceFrame = view.convert(
-        optionsToDisapper.frame,
+      dislikeToApper.layoutIfNeeded()
+      var dislikeSourceFrame = view.convert(
+        dislikeToDisapper.frame,
         from: detailsContainerToDisapper
       )
-      optionsSourceFrame = limitSizeToInsideThePlaceholder(
-        targetFrame: optionsSourceFrame,
+      dislikeSourceFrame = limitSizeToInsideThePlaceholder(
+        targetFrame: dislikeSourceFrame,
         placeholderFrame: largePlayerPlaceholderView.frame
       )
-      var optionsTargetFrame = view.convert(optionsToApper.frame, from: detailsContainerToApper)
-      optionsTargetFrame = limitSizeToInsideThePlaceholder(
-        targetFrame: optionsTargetFrame,
+      var dislikeTargetFrame = view.convert(dislikeToApper.frame, from: detailsContainerToApper)
+      dislikeTargetFrame = limitSizeToInsideThePlaceholder(
+        targetFrame: dislikeTargetFrame,
         placeholderFrame: largePlayerPlaceholderView.frame
       )
-      animateOptions(
-        sourceView: optionsToDisapper,
-        targetView: optionsToApper,
-        sourceFrame: optionsSourceFrame,
-        targetFrame: optionsTargetFrame
+      animateDislike(
+        sourceView: dislikeToDisapper,
+        targetView: dislikeToApper,
+        sourceFrame: dislikeSourceFrame,
+        targetFrame: dislikeTargetFrame
       )
 
       viewToDisapper.isHidden = false
@@ -258,14 +258,14 @@ extension PopupPlayerVC {
     )
   }
 
-  private func animateOptions(
+  private func animateDislike(
     sourceView: UIView,
     targetView: UIView,
     sourceFrame: CGRect,
     targetFrame: CGRect
   ) {
     let fakeButton = UIButton(frame: sourceFrame)
-    refreshOptionButton(button: fakeButton, rootView: self)
+    refreshDislikeButton(button: fakeButton)
     animatePlayStyleObject(
       object: fakeButton,
       sourceView: sourceView,
@@ -282,6 +282,8 @@ extension PopupPlayerVC {
     sourceFrame: CGRect,
     targetFrame: CGRect
   ) {
+    // the thumbs down of a podcast stays hidden
+    let isHidden = sourceView.isHidden && targetView.isHidden
     sourceView.isHidden = true
     targetView.isHidden = true
 
@@ -290,8 +292,8 @@ extension PopupPlayerVC {
     UIView.animate(withDuration: Self.displaStyleAnimationDuration, delay: 0, animations: {
       object.frame = targetFrame
     }, completion: { _ in
-      sourceView.isHidden = false
-      targetView.isHidden = false
+      sourceView.isHidden = isHidden
+      targetView.isHidden = isHidden
       object.removeFromSuperview()
     })
   }

@@ -28,25 +28,29 @@ import MediaPlayer
 public class RemoteCommandCenterHandler {
   private var musicPlayer: PlayerFacade
   private let backendAudioPlayer: BackendAudioPlayer
-  private let getLibrarySyncerCB: GetLibrarySyncerCallback
-  private let eventLogger: EventLogger
   private let remoteCommandCenter: MPRemoteCommandCenter
 
   init(
     musicPlayer: PlayerFacade,
     backendAudioPlayer: BackendAudioPlayer,
-    getLibrarySyncerCB: @escaping GetLibrarySyncerCallback,
-    eventLogger: EventLogger,
     remoteCommandCenter: MPRemoteCommandCenter
   ) {
     self.musicPlayer = musicPlayer
     self.backendAudioPlayer = backendAudioPlayer
-    self.getLibrarySyncerCB = getLibrarySyncerCB
-    self.eventLogger = eventLogger
     self.remoteCommandCenter = remoteCommandCenter
   }
 
+  @objc
+  private func refreshLike() {
+    remoteCommandCenter.likeCommand.isActive = musicPlayer.currentlyPlaying?.asSong?
+      .isFavorite ?? false
+  }
+
   func configureRemoteCommands() {
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(refreshLike), name: .songFavoriteChanged, object: nil
+    )
+
     remoteCommandCenter.playCommand.isEnabled = true
     remoteCommandCenter.playCommand.addTarget(handler: { event in
       self.musicPlayer.play()
@@ -75,7 +79,8 @@ public class RemoteCommandCenterHandler {
     remoteCommandCenter.previousTrackCommand.addTarget(handler: { event in
       switch self.musicPlayer.playerMode {
       case .music:
-        self.musicPlayer.playPreviousOrReplay()
+        self.musicPlayer.reporter?.didTouch()
+        self.musicPlayer.from(nil).playPreviousOrReplay()
       case .podcast:
         self.musicPlayer.skipBackward(interval: self.musicPlayer.skipBackwardPodcastInterval)
       }
@@ -86,7 +91,8 @@ public class RemoteCommandCenterHandler {
     remoteCommandCenter.nextTrackCommand.addTarget(handler: { event in
       switch self.musicPlayer.playerMode {
       case .music:
-        self.musicPlayer.playNext()
+        self.musicPlayer.reporter?.didTouch()
+        self.musicPlayer.from(nil).playNext()
       case .podcast:
         self.musicPlayer.skipForward(interval: self.musicPlayer.skipForwardPodcastInterval)
       }
@@ -174,25 +180,13 @@ public class RemoteCommandCenterHandler {
       comment: "Marks the currently playing element as favorite"
     )
     remoteCommandCenter.likeCommand.addTarget(handler: { event in
-      guard let command = event as? MPFeedbackCommandEvent,
-            let currentItem = self.musicPlayer.currentlyPlaying,
-            currentItem.isFavoritable
+      guard event is MPFeedbackCommandEvent, let song = self.musicPlayer.currentlyPlaying?.asSong
       else { return .noSuchContent }
-      guard command.isNegative == currentItem.isFavorite else {
-        self.remoteCommandCenter.likeCommand.isActive = currentItem.isFavorite
-        return .success
-      }
-      self.remoteCommandCenter.likeCommand.isActive = !command.isNegative
-      Task { @MainActor in
-        do {
-          if let accountInfo = currentItem.account?.info {
-            let librarySyncer = self.getLibrarySyncerCB(accountInfo)
-            try await currentItem.remoteToggleFavorite(syncer: librarySyncer)
-          }
-        } catch {
-          self.eventLogger.report(topic: "Toggle Favorite", error: error)
-        }
-      }
+      // Like the heart in the player it only ever adds. iOS sends a negative event if the song
+      // is a favorite already: that is one more like.
+      self.musicPlayer.reporter?.didTouch()
+      self.musicPlayer.reactions?.like(song)
+      self.remoteCommandCenter.likeCommand.isActive = true
       return .success
     })
   }

@@ -55,6 +55,7 @@ class PopupPlayerVC: UIViewController, UIScrollViewDelegate {
   var controlView: PlayerControlView?
   var largeCurrentlyPlayingView: LargeCurrentlyPlayingPlayerView?
   var accountNotificationHandler: AccountNotificationHandler?
+  let heartFeedback = HeartFeedback()
 
   var currentlyPlayingTableCell: CurrentlyPlayingTableCell?
   var contextPrevQueueSectionHeader: ContextQueuePrevSectionHeader?
@@ -80,6 +81,10 @@ class PopupPlayerVC: UIViewController, UIScrollViewDelegate {
     player = appDelegate.player
     player.addNotifier(notifier: self)
     playerHandler = PlayerUIHandler(player: player, style: .popupPlayer)
+    heartFeedback.onEnd = { [weak self] in self?.refreshFavoriteButtons() }
+    appDelegate.notificationHandler.register(
+      self, selector: #selector(refreshFavoriteButtons), name: .songFavoriteChanged, object: nil
+    )
 
     backgroundImage.setBackgroundBlur(style: .prominent)
 
@@ -222,7 +227,18 @@ class PopupPlayerVC: UIViewController, UIScrollViewDelegate {
     }}
   }
 
+  @objc
+  private func refreshFavoriteButtons() {
+    for button in [
+      largeCurrentlyPlayingView?.favoriteButton, currentlyPlayingTableCell?.favoriteButton,
+    ] {
+      if let button { refreshFavoriteButton(button: button) }
+    }
+  }
+
   func reloadData() {
+    guard !ReactionButton.waitForFingers(self, { [weak self] in self?.reloadData() })
+    else { return }
     tableView.reloadData()
     scrollToCurrentlyPlayingRow()
   }
@@ -235,25 +251,13 @@ class PopupPlayerVC: UIViewController, UIScrollViewDelegate {
     )
   }
 
+  /// The heart's button at a radio or a podcast episode
   func favoritePressed() {
     switch player.playerMode {
     case .music:
       guard let playableInfo = player.currentlyPlaying else { return }
-      if playableInfo.isSong, let account = playableInfo.account {
-        Task { @MainActor in
-          do {
-            try await playableInfo
-              .remoteToggleFavorite(
-                syncer: self.appDelegate.getMeta(account.info)
-                  .librarySyncer
-              )
-          } catch {
-            self.appDelegate.eventLogger.report(topic: "Toggle Favorite", error: error)
-          }
-          self.refresh()
-        }
-      } else if let radio = playableInfo.asRadio,
-                let siteURL = radio.siteURL {
+      if let radio = playableInfo.asRadio,
+         let siteURL = radio.siteURL {
         UIApplication.shared.open(siteURL)
       }
     case .podcast:

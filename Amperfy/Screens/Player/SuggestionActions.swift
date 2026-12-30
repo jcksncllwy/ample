@@ -22,32 +22,26 @@ import UIKit
 // MARK: - Actions of suggested songs
 
 extension AppDelegate {
-  /// "Not for Me": one star and out of the queue
-  func rejectSuggestion(_ song: Song, isNotifying: Bool = true) {
-    guard let removal = player.suggestions?.reject(song, isNotifying: isNotifying) else { return }
-    didTakeOut(song, removal: removal)
-  }
-
   /// Out of the queue this time
   func removeSuggestion(_ song: Song, isNotifying: Bool = true) {
     guard let removal = player.suggestions?.remove(song, isNotifying: isNotifying) else { return }
-    didTakeOut(song, removal: removal)
-  }
-
-  private func didTakeOut(_ song: Song, removal: SuggestionRemoval) {
     Haptics.success.vibrate(isHapticsEnabled: storage.settings.user.isHapticsEnabled)
     showMessage(
       "“\(song.title)” removed from the queue",
       actionTitle: removal.isUndoPossible ? "Undo" : nil,
       onAction: removal.isUndoPossible ? { [weak self] in
-        // the list stays where the user has scrolled it to
-        let tableView = Self.visiblePopupPlayer?.tableView
-        let offset = tableView?.contentOffset
-        self?.player.suggestions?.undo(removal)
-        tableView?.layoutIfNeeded()
-        if let offset { tableView?.contentOffset = offset }
+        self?.keepingScrollPosition { self?.player.suggestions?.undo(removal) }
       } : nil
     )
+  }
+
+  /// The queue stays where the user has scrolled it to
+  func keepingScrollPosition(_ action: () -> ()) {
+    let tableView = Self.visiblePopupPlayer?.tableView
+    let offset = tableView?.contentOffset
+    action()
+    tableView?.layoutIfNeeded()
+    if let offset { tableView?.contentOffset = offset }
   }
 
   func toggleSuggestions() {
@@ -68,10 +62,11 @@ extension AppDelegate {
     return vc as? PopupPlayerVC
   }
 
-  /// Placed so that it covers no controls
-  private func showMessage(
+  /// Placed so that it covers no controls. `key`: a message with the same one is only updated.
+  func showMessage(
     _ text: String,
     actionTitle: String? = nil,
+    key: UUID? = nil,
     onAction: (() -> ())? = nil
   ) {
     if let popupPlayer = Self.visiblePopupPlayer, let view = popupPlayer.view {
@@ -84,13 +79,19 @@ extension AppDelegate {
         placement = .above(controls.convert(controls.bounds, to: view).minY - 8)
       }
       MessageBar.show(
-        text, actionTitle: actionTitle, in: view, placement: placement, onAction: onAction
+        text,
+        actionTitle: actionTitle,
+        key: key,
+        in: view,
+        placement: placement,
+        onAction: onAction
       )
     } else if let window = Self.window, let topView = Self.topViewController() {
       let placement = Self.toastPlacement(in: window, host: topView)
       MessageBar.show(
         text,
         actionTitle: actionTitle,
+        key: key,
         in: window,
         placement: .above(placement.bottomEdge - 12),
         onAction: onAction

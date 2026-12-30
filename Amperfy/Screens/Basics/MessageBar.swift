@@ -34,17 +34,29 @@ class MessageBar: UIView {
   private static let sideSpacing: CGFloat = 16
   private static weak var current: MessageBar?
 
-  private let onAction: (() -> ())?
+  private var onAction: (() -> ())?
+  private let key: UUID?
+  private let label = UILabel()
+  private var hideItem: DispatchWorkItem?
 
   static func show(
     _ text: String,
     actionTitle: String? = nil,
+    key: UUID? = nil,
     in container: UIView,
     placement: Placement,
     onAction: (() -> ())? = nil
   ) {
     let old = current
-    let bar = MessageBar(text: text, actionTitle: actionTitle, onAction: onAction)
+    if let old, let key, old.key == key, old.superview === container,
+       old.isUserInteractionEnabled {
+      old.onAction = onAction
+      old.label.text = text
+      old.announce(text)
+      old.hideLater()
+      return
+    }
+    let bar = MessageBar(text: text, actionTitle: actionTitle, key: key, onAction: onAction)
     current = bar
     old?.hide()
     container.addSubview(bar)
@@ -67,19 +79,29 @@ class MessageBar: UIView {
     UIView.animate(withDuration: 0.2) { bar.alpha = 1 }
 
     // the message is outside of the focus order: read it out
-    UIAccessibility.post(
-      notification: .announcement,
-      argument: [text, actionTitle.map { "\($0) available" }].compactMap { $0 }
-        .joined(separator: ". ")
+    bar.announce(
+      [text, actionTitle.map { "\($0) available" }].compactMap { $0 }.joined(separator: ". ")
     )
-    // more time to reach the button with VoiceOver or Switch Control
-    let isAssisted = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
-    let duration = isAssisted && onAction != nil ? displayDuration * 4 : displayDuration
-    DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak bar] in bar?.hide() }
+    bar.hideLater()
   }
 
-  private init(text: String, actionTitle: String?, onAction: (() -> ())?) {
+  private func announce(_ text: String) {
+    UIAccessibility.post(notification: .announcement, argument: text)
+  }
+
+  private func hideLater() {
+    // more time to reach the button with VoiceOver or Switch Control
+    let isAssisted = UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+    let duration = isAssisted && onAction != nil ? Self.displayDuration * 4 : Self.displayDuration
+    hideItem?.cancel()
+    let item = DispatchWorkItem { [weak self] in self?.hide() }
+    hideItem = item
+    DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
+  }
+
+  private init(text: String, actionTitle: String?, key: UUID?, onAction: (() -> ())?) {
     self.onAction = onAction
+    self.key = key
     super.init(frame: .zero)
     translatesAutoresizingMaskIntoConstraints = false
     backgroundColor = UIColor { traits in
@@ -92,7 +114,6 @@ class MessageBar: UIView {
     layer.shadowRadius = 8
     layer.shadowOffset = CGSize(width: 0, height: 2)
 
-    let label = UILabel()
     label.text = text
     label.textColor = .white
     label.font = .preferredFont(forTextStyle: .subheadline)

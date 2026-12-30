@@ -432,6 +432,11 @@ class BasicTableViewController: KeyCommandTableViewController {
               playables: actionContext.playables
                 .filterCached(dependigOn: self.appDelegate.storage.settings.user.isOfflineMode)
             )
+        case .favorite where (actionContext.containable as? AbstractPlayable)?.isSong ?? false:
+          guard let song = (actionContext.containable as? AbstractPlayable)?.asSong
+          else { break }
+          self.appDelegate.toggleFavorite(song)
+          (self.tableView.cellForRow(at: indexPath) as? PlayableTableCell)?.refresh()
         case .favorite:
           Task { @MainActor in
             do {

@@ -447,7 +447,7 @@ public class IntentManager {
         name: "Random Songs",
         playables: self.player.withoutSuggestions(songs)
       )
-      self.player.play(context: playerContext)
+      self.player.from(.siri).play(context: playerContext)
       success(nil)
     }
 
@@ -515,7 +515,7 @@ public class IntentManager {
       )
     )
     CallbackURLKit.register(action: "playNext") { parameters, success, failure, cancel in
-      self.player.playNext()
+      self.player.from(.siri).playNext()
       success(nil)
     }
 
@@ -533,7 +533,7 @@ public class IntentManager {
     )
     CallbackURLKit
       .register(action: "playPreviousOrReplay") { parameters, success, failure, cancel in
-        self.player.playPreviousOrReplay()
+        self.player.from(.siri).playPreviousOrReplay()
         success(nil)
       }
 
@@ -799,17 +799,14 @@ public class IntentManager {
           return
         }
 
-        Task { @MainActor in
-          do {
-            if let accountInfo = currentlyPlaying.account?.info {
-              let librarySyncer = self.getLibrarySyncerCB(accountInfo)
-              try await currentlyPlaying.remoteToggleFavorite(syncer: librarySyncer)
-            }
-          } catch {
-            // ignore error here
+        if let song = currentlyPlaying.asSong {
+          if favorite == 1 {
+            self.player.reactions?.like(song)
+          } else {
+            self.player.reactions?.removeFavorite(song)
           }
-          success(nil)
         }
+        success(nil)
       }
   }
 
@@ -1401,9 +1398,9 @@ public class IntentManager {
 
   func play(context: PlayContext, shuffleOption: Bool, repeatOption: RepeatMode) -> Bool {
     if shuffleOption {
-      player.playShuffled(context: context)
+      player.from(.siri).playShuffled(context: context)
     } else {
-      player.play(context: context)
+      player.from(.siri).play(context: context)
     }
     player.setRepeatMode(repeatOption)
     return true

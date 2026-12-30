@@ -424,7 +424,7 @@ extension AppDelegate {
     appDelegate.sleepTimer = Timer
       .scheduledTimer(withTimeInterval: timeInterval, repeats: false) { _ in
         Task { @MainActor in
-          self.appDelegate.player.pause()
+          self.appDelegate.player.pauseBySleepTimer()
           self.appDelegate.eventLogger.info(
             topic: "Sleep Timer",
             message: "Sleep Timer paused playback.",

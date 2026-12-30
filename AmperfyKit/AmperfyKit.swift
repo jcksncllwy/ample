@@ -192,6 +192,25 @@ public class AmperKit {
         try await getMeta(account.info).librarySyncer.setRating(song: song, rating: rating)
       }
     )
+    let isOnlineCB = { networkMonitor.isConnectedToNetwork && settings.user.isOnlineMode }
+    let reporter = ListeningReporter(
+      folder: URL.applicationSupportDirectory
+        .appendingPathComponent("Listening", isDirectory: true),
+      install: ListeningReporter.getInstall(),
+      appVersion: "Ample \(Self.version) (\(Self.buildNumber))",
+      getAddressCB: { settings.accounts.getSetting($0).read.listeningServiceAddress },
+      isOnlineCB: isOnlineCB
+    )
+    let favorites = FavoriteUploader(
+      library: storage.main.library,
+      defaults: .standard,
+      isOnlineCB: isOnlineCB,
+      sendCB: { [weak self] song, isFavorite in
+        guard let self, let account = song.account else { throw BackendError.noCredentials }
+        try await getMeta(account.info).librarySyncer
+          .setFavorite(song: song, isFavorite: isFavorite)
+      }
+    )
     curPlayer.autoplayFiller = AutoplayQueueFiller(source: songSource) { [weak suggestions] in
       suggestions?.withoutSuggestions($0).compactMap { $0.asSong } ?? $0
     }
@@ -217,8 +236,11 @@ public class AmperKit {
       library: storage.main.library,
       backendAudioPlayer: backendAudioPlayer,
       userStatistics: userStatistics,
-      suggestions: suggestions
+      suggestions: suggestions,
+      reporter: reporter,
+      favorites: favorites
     )
+    startListeningReports()
 
     playerNowPlayingInfoCenterHandler = NowPlayingInfoCenterHandler(
       musicPlayer: curPlayer,
@@ -236,10 +258,6 @@ public class AmperKit {
     playerRemoteCommandCenterHandler = RemoteCommandCenterHandler(
       musicPlayer: facadeImpl,
       backendAudioPlayer: backendAudioPlayer,
-      getLibrarySyncerCB: { accountInfo in
-        self.getMeta(accountInfo).librarySyncer
-      },
-      eventLogger: eventLogger,
       remoteCommandCenter: MPRemoteCommandCenter.shared()
     )
     playerRemoteCommandCenterHandler?.configureRemoteCommands()
@@ -252,6 +270,24 @@ public class AmperKit {
     curPlayer.addNotifier(notifier: playerNotificationAdapter!)
 
     return facadeImpl
+  }
+
+  @MainActor
+  private func startListeningReports() {
+    for name in [Notification.Name.offlineModeChanged, .networkStatusChanged] {
+      NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+        MainActor.assumeIsolated { AmperKit.shared.sendListeningReports() }
+      }
+    }
+    // not before the player is there
+    Task { @MainActor in self.sendListeningReports() }
+  }
+
+  /// Sends at once what could not be sent before. Also when the app is opened.
+  @MainActor
+  public func sendListeningReports() {
+    player.reporter?.sendNow(for: storage.settings.accounts.allAccounts)
+    player.reactions?.sendFavorites()
   }
 
   @MainActor

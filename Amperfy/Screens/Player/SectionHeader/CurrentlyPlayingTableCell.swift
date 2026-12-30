@@ -35,9 +35,9 @@ class CurrentlyPlayingTableCell: BasicTableCell {
   @IBOutlet
   weak var artistLabel: MarqueeLabel!
   @IBOutlet
-  weak var favoriteButton: UIButton!
+  weak var favoriteButton: ReactionButton!
   @IBOutlet
-  weak var optionsButton: UIButton!
+  weak var dislikeButton: ReactionButton!
 
   required init?(coder aDecoder: NSCoder) {
     super.init(coder: aDecoder)
@@ -45,6 +45,7 @@ class CurrentlyPlayingTableCell: BasicTableCell {
 
   func prepare(toWorkOnRootView: PopupPlayerVC?) {
     rootView = toWorkOnRootView
+    rootView?.prepareReactionButtons(like: favoriteButton, dislike: dislikeButton)
     titleLabel.applyAmperfyStyle()
     artistLabel.applyAmperfyStyle()
     refresh()
@@ -57,7 +58,7 @@ class CurrentlyPlayingTableCell: BasicTableCell {
       artistLabel: artistLabel
     )
     rootView?.refreshFavoriteButton(button: favoriteButton)
-    rootView?.refreshOptionButton(button: optionsButton, rootView: rootView)
+    rootView?.refreshDislikeButton(button: dislikeButton)
   }
 
   func refreshArtwork() {
@@ -79,11 +80,5 @@ class CurrentlyPlayingTableCell: BasicTableCell {
   func artistNamePressed(_ sender: Any) {
     rootView?.displayArtistDetail()
     rootView?.displayPodcastDetail()
-  }
-
-  @IBAction
-  func favoritePressed(_ sender: Any) {
-    rootView?.favoritePressed()
-    rootView?.refreshFavoriteButton(button: favoriteButton)
   }
 }

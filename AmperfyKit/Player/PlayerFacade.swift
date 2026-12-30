@@ -196,6 +196,10 @@ public protocol PlayerFacade {
   var isShuffle: Bool { get }
   func toggleShuffle()
   var suggestions: QueueSuggestions? { get }
+  var reactions: SongReactions? { get }
+  var reporter: ListeningReporter? { get }
+  /// The next command comes from there, not from the app. Nil: unknown.
+  func from(_ control: ListeningControl?) -> PlayerFacade
   var playbackRate: PlaybackRate { get }
   func setPlaybackRate(_: PlaybackRate)
   var repeatMode: RepeatMode { get }
@@ -236,6 +240,7 @@ public protocol PlayerFacade {
   func playShuffledWithSuggestions(context: PlayContext)
   func play(playerIndex: PlayerIndex)
   func pause()
+  func pauseBySleepTimer()
   func togglePlayPause()
   func stop()
   func playPrevious()
@@ -331,6 +336,9 @@ class PlayerFacadeImpl: PlayerFacade {
   private let musicPlayer: AudioPlayer
   private let userStatistics: UserStatistics
   let suggestions: QueueSuggestions?
+  let reporter: ListeningReporter?
+  let reactions: SongReactions?
+  private var control: ListeningControl? = .app
 
   init(
     playerStatus: PlayerStatusPersistent,
@@ -339,7 +347,9 @@ class PlayerFacadeImpl: PlayerFacade {
     library: LibraryStorage,
     backendAudioPlayer: BackendAudioPlayer,
     userStatistics: UserStatistics,
-    suggestions: QueueSuggestions? = nil
+    suggestions: QueueSuggestions? = nil,
+    reporter: ListeningReporter? = nil,
+    favorites: FavoriteUploader? = nil
   ) {
     self.playerStatus = playerStatus
     self.queueHandler = queueHandler
@@ -349,6 +359,42 @@ class PlayerFacadeImpl: PlayerFacade {
     self.suggestions = suggestions
     suggestions?.player = musicPlayer
     musicPlayer.suggestions = suggestions
+    self.reporter = reporter
+    musicPlayer.reporter = reporter
+    guard let reporter, let favorites else {
+      self.reactions = nil
+      return
+    }
+    let reactions = SongReactions(
+      reporter: reporter,
+      suggestions: suggestions,
+      favorites: favorites,
+      updateReporterCB: { [weak musicPlayer] in musicPlayer?.updateReporter() },
+      skipCB: { [weak musicPlayer] in
+        musicPlayer?.perform(end: .disliked, control: .app) { musicPlayer?.playNext() }
+      }
+    )
+    self.reactions = reactions
+    reporter.isSuggestedCB = { [weak suggestions] in suggestions?.getMark(of: $0) != nil }
+    reporter.getSituationCB = { [weak suggestions] in
+      ListeningReporter.Situation(
+        isSuggestionsOn: suggestions?.isOn ?? false,
+        isShuffleOn: playerStatus.isShuffle,
+        playbackRate: playerStatus.playbackRate.asDouble
+      )
+    }
+    reporter.onPlayEnded = { [weak reactions] in reactions?.didPlayEnd() }
+  }
+
+  func from(_ control: ListeningControl?) -> PlayerFacade {
+    self.control = control
+    return self
+  }
+
+  private func perform(end: ListeningEnd, _ action: () -> ()) {
+    let control = control
+    self.control = .app
+    musicPlayer.perform(end: end, control: control, action)
   }
 
   var prevQueueCount: Int {
@@ -556,8 +602,8 @@ class PlayerFacadeImpl: PlayerFacade {
 
   func logout(account: Account) {
     if queueHandler.logout(account: account) {
-      suggestions?.startNewQueue()
       stop()
+      suggestions?.startNewQueue()
     }
   }
 
@@ -627,10 +673,12 @@ class PlayerFacadeImpl: PlayerFacade {
 
   func clearContextQueue() {
     if !queueHandler.isUserQueuePlaying {
-      if queueHandler.userQueueCount == 0 {
-        musicPlayer.stop()
-      } else {
-        play(playerIndex: PlayerIndex(queueType: .user, index: 0))
+      perform(end: .stopped) {
+        if queueHandler.userQueueCount == 0 {
+          musicPlayer.stop()
+        } else {
+          musicPlayer.play(playerIndex: PlayerIndex(queueType: .user, index: 0))
+        }
       }
     }
     queueHandler.clearContextQueue()
@@ -639,7 +687,7 @@ class PlayerFacadeImpl: PlayerFacade {
   }
 
   func clearQueues() {
-    musicPlayer.stop()
+    perform(end: .stopped) { musicPlayer.stop() }
     queueHandler.clearActiveQueue()
     switch playerStatus.playerMode {
     case .music:
@@ -656,6 +704,11 @@ class PlayerFacadeImpl: PlayerFacade {
   }
 
   func play(context: PlayContext) {
+    perform(end: .picked) { start(context: context) }
+  }
+
+  private func start(context: PlayContext) {
+    if context.getActivePlayable() != nil { musicPlayer.endPlay() }
     setPlayerModeForContextPlay(context.type)
     if playerMode == .music, playerStatus.isShuffle {
       playerStatus.setShuffle(false)
@@ -674,6 +727,11 @@ class PlayerFacadeImpl: PlayerFacade {
   }
 
   func playShuffled(context: PlayContext) {
+    perform(end: .picked) { startShuffled(context: context) }
+  }
+
+  private func startShuffled(context: PlayContext) {
+    if !context.playables.isEmpty { musicPlayer.endPlay() }
     setPlayerModeForContextPlay(context.type)
     guard !context.playables.isEmpty else { return }
     if playerStatus.isShuffle { playerStatus.setShuffle(false) }
@@ -694,11 +752,16 @@ class PlayerFacadeImpl: PlayerFacade {
   }
 
   func play(playerIndex: PlayerIndex) {
-    musicPlayer.play(playerIndex: playerIndex)
+    perform(end: .picked) { musicPlayer.play(playerIndex: playerIndex) }
   }
 
   func pause() {
     musicPlayer.pause()
+  }
+
+  func pauseBySleepTimer() {
+    musicPlayer.pause()
+    reporter?.didFallAsleep()
   }
 
   func togglePlayPause() {
@@ -706,19 +769,21 @@ class PlayerFacadeImpl: PlayerFacade {
   }
 
   func stop() {
-    musicPlayer.stop()
+    perform(end: .stopped) { musicPlayer.stop() }
   }
 
   func playPrevious() {
-    musicPlayer.playPrevious()
+    perform(end: .previous) { musicPlayer.playPrevious() }
   }
 
   func playPreviousOrReplay() {
-    musicPlayer.playPreviousOrReplay()
+    perform(end: .previous) { musicPlayer.playPreviousOrReplay() }
   }
 
   func playNext() {
-    musicPlayer.playNext()
+    // A shortcut can run by itself. Only a real press may count against a song. "Next" said to
+    // Siri while music is playing arrives as a remote command, not as a shortcut.
+    perform(end: control == .siri ? .other : .next) { musicPlayer.playNext() }
   }
 
   func skipForward(interval: Double) {
