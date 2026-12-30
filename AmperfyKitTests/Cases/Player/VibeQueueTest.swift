@@ -172,11 +172,30 @@ final class VibeQueueTest: ListeningPlayerTestCase {
     // from the fourth on. One in six may wander.
     let next = groups(upcoming.dropFirst(VibeRules.keptAfterFinished).prefix(12))
     XCTAssertGreaterThanOrEqual(next.count { $0 == "b" }, 9, next)
-    for _ in 0 ..< 6 { finish() }
-    print("VIBE finished 6 more:     \(currentGroup) | \(groups(upcoming.prefix(20)))")
-    while currentGroup != "b" { finish() }
     skip()
     print("VIBE skipped:             \(currentGroup) | \(groups(upcoming.prefix(20)))")
+    XCTAssertNotEqual(currentGroup, "b")
+    // the other one doesn't fit either
+    skip()
+    print("VIBE skipped:             \(currentGroup) | \(groups(upcoming.prefix(20)))")
+  }
+
+  /// Two songs of the group that was just right are too much now
+  func testTwoSkipsOfTheSameSound_LeadAway() async {
+    let songs = createGroups(["a", "b", "c"], 60)
+    await load(songs)
+    startShuffled(songs)
+    for _ in 0 ..< 2 {
+      while currentGroup != "b" { skip() }
+      finish()
+    }
+    print("VIBE two of b finished:   \(currentGroup) | \(groups(upcoming.prefix(20)))")
+    var count = 0
+    while count < 2 {
+      if currentGroup == "b" { count += 1 }
+      skip()
+      print("VIBE skipped, \(count) of b:    \(currentGroup) | \(groups(upcoming.prefix(20)))")
+    }
     XCTAssertNotEqual(currentGroup, "b")
   }
 
@@ -324,6 +343,8 @@ final class VibeQueueTest: ListeningPlayerTestCase {
         }
         check()
       }
+      // songs start a moment later: not after the database is gone
+      await waitForStart()
       player.toggleShuffle()
       XCTAssertEqual(
         activeIds.filter { !$0.hasPrefix("s") && !$0.hasPrefix("x") },

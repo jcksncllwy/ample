@@ -65,7 +65,8 @@ final class QueueReorderingTest: XCTestCase {
       song.remoteDuration = 200
       return song
     }
-    playerData.contextQueue.append(playables: songs)
+    playerData.appendContextQueue(playables: songs)
+    XCTAssertEqual(queue.songCount, count)
     playerData.setShuffle(true)
     library.saveContext()
     return songs
