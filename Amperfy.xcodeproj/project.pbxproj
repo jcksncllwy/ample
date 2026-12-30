@@ -567,6 +567,7 @@
 		A1C400000000000000000110 /* AmperfyMusicSingleGradient.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C400000000000000000010 /* AmperfyMusicSingleGradient.icon */; };
 		A1C400000000000000000111 /* AmperfyTeal.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C400000000000000000011 /* AmperfyTeal.icon */; };
 		A1C400000000000000000112 /* AmperfyMusicTeal.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C400000000000000000012 /* AmperfyMusicTeal.icon */; };
+		A1C400000000000000000113 /* AmpleGold.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C400000000000000000013 /* AmpleGold.icon */; };
 		F9A94F1437AE825A8E847487 /* AppIconSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 768083A8CBFABC35772DCAED /* AppIconSettingsSection.swift */; };
 		FC37DE680FB3834C0B3233ED /* TextSizeSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA4AEDAB7594899F5E00A721 /* TextSizeSettingsSection.swift */; };
 		B5A5CE010000000000000001 /* ShareSongActionTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5A5CE010000000000000002 /* ShareSongActionTest.swift */; };
@@ -1225,6 +1226,7 @@
 		A1C400000000000000000010 /* AmperfyMusicSingleGradient.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AmperfyMusicSingleGradient.icon; sourceTree = "<group>"; };
 		A1C400000000000000000011 /* AmperfyTeal.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AmperfyTeal.icon; sourceTree = "<group>"; };
 		A1C400000000000000000012 /* AmperfyMusicTeal.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AmperfyMusicTeal.icon; sourceTree = "<group>"; };
+		A1C400000000000000000013 /* AmpleGold.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AmpleGold.icon; sourceTree = "<group>"; };
 		768083A8CBFABC35772DCAED /* AppIconSettingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconSettingsSection.swift; sourceTree = "<group>"; };
 		AA4AEDAB7594899F5E00A721 /* TextSizeSettingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextSizeSettingsSection.swift; sourceTree = "<group>"; };
 		B5A5CE010000000000000002 /* ShareSongActionTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareSongActionTest.swift; sourceTree = "<group>"; };
@@ -1902,6 +1904,7 @@
 				A1C400000000000000000010 /* AmperfyMusicSingleGradient.icon */,
 				A1C400000000000000000011 /* AmperfyTeal.icon */,
 				A1C400000000000000000012 /* AmperfyMusicTeal.icon */,
+				A1C400000000000000000013 /* AmpleGold.icon */,
 				508385EE21C5965E00C4BB32 /* Assets.xcassets */,
 				50B053AC27BFADB200D9C1ED /* UIImageAssetsExtension.swift */,
 			);
@@ -2501,6 +2504,7 @@
 				A1C400000000000000000110 /* AmperfyMusicSingleGradient.icon in Resources */,
 				A1C400000000000000000111 /* AmperfyTeal.icon in Resources */,
 				A1C400000000000000000112 /* AmperfyMusicTeal.icon in Resources */,
+				A1C400000000000000000113 /* AmpleGold.icon in Resources */,
 				5007CE4521EF639200BC5CBA /* PlaylistTableCell.xib in Resources */,
 				50CCD0572B6C38670073793B /* PlainDetailsVC.xib in Resources */,
 				508EBB282850C8D90053D9F0 /* Assets.xcassets in Resources */,
@@ -3236,8 +3240,8 @@
 		5083860D21C5965E00C4BB32 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]" = "AmperfyGreen AmperfyAppIcon AmperfyPurple AmperfyRed AmperfyYellow AmperfyMusicBlue AmperfyMusicGreen AmperfyMusicOrange AmperfyMusicPurple AmperfyMusicRed AmperfyMusicYellow AmperfyPink AmperfyMusicPink AmperfyMusicSingle AmperfyMusicSingleGradient AmperfyTeal AmperfyMusicTeal";
-				ASSETCATALOG_COMPILER_APPICON_NAME = AmperfyOrange;
+				"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]" = "AmperfyGreen AmperfyAppIcon AmperfyPurple AmperfyRed AmperfyYellow AmperfyMusicBlue AmperfyMusicGreen AmperfyMusicOrange AmperfyMusicPurple AmperfyMusicRed AmperfyMusicYellow AmperfyPink AmperfyMusicPink AmperfyMusicSingle AmperfyMusicSingleGradient AmperfyTeal AmperfyMusicTeal AmperfyOrange";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AmpleGold;
 				CODE_SIGN_ENTITLEMENTS = Amperfy/Amperfy.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -3276,8 +3280,8 @@
 		5083860E21C5965E00C4BB32 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]" = "AmperfyGreen AmperfyAppIcon AmperfyPurple AmperfyRed AmperfyYellow AmperfyMusicBlue AmperfyMusicGreen AmperfyMusicOrange AmperfyMusicPurple AmperfyMusicRed AmperfyMusicYellow AmperfyPink AmperfyMusicPink AmperfyMusicSingle AmperfyMusicSingleGradient AmperfyTeal AmperfyMusicTeal";
-				ASSETCATALOG_COMPILER_APPICON_NAME = AmperfyOrange;
+				"ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]" = "AmperfyGreen AmperfyAppIcon AmperfyPurple AmperfyRed AmperfyYellow AmperfyMusicBlue AmperfyMusicGreen AmperfyMusicOrange AmperfyMusicPurple AmperfyMusicRed AmperfyMusicYellow AmperfyPink AmperfyMusicPink AmperfyMusicSingle AmperfyMusicSingleGradient AmperfyTeal AmperfyMusicTeal AmperfyOrange";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AmpleGold;
 				CODE_SIGN_ENTITLEMENTS = Amperfy/Amperfy.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;

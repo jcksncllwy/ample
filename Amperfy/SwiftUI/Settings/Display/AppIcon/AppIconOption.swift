@@ -19,6 +19,12 @@ struct AppIconOption: Identifiable {
     AppIconOption(
       title: "Default",
       iconName: nil,
+      previewName: "AmpleGoldPreview",
+      category: .amperfy
+    ),
+    AppIconOption(
+      title: "Orange",
+      iconName: "AmperfyOrange",
       previewName: "AmperfyOrangePreview",
       category: .amperfy
     ),
