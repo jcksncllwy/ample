@@ -443,7 +443,10 @@ public class IntentManager {
         count: self.player.maxSongsToAddOnce,
         onlyCached: isOnlyUseCached
       )
-      let playerContext = PlayContext(name: "Random Songs", playables: songs)
+      let playerContext = PlayContext(
+        name: "Random Songs",
+        playables: self.player.withoutSuggestions(songs)
+      )
       self.player.play(context: playerContext)
       success(nil)
     }
@@ -852,10 +855,10 @@ public class IntentManager {
       // "play radio <blub>" => mediaType: 16; mediaName: blub; artistNames: -
       if mediaSearch.mediaType == .music {
         os_log("Play Music", log: self.log, type: .info)
-        let playableElements = library.getRandomSongs(
+        let playableElements = player.withoutSuggestions(library.getRandomSongs(
           for: account,
           onlyCached: storage.settings.user.isOfflineMode
-        )
+        ))
         result = AmperfyMediaIntentItemResult(
           playableElements: playableElements,
           item: INMediaItem(

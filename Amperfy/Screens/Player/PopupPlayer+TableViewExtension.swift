@@ -209,6 +209,55 @@ extension PopupPlayerVC: UITableViewDataSource, UITableViewDelegate {
     }
   }
 
+  func tableView(
+    _ tableView: UITableView,
+    titleForDeleteConfirmationButtonForRowAt indexPath: IndexPath
+  )
+    -> String? {
+    "Remove"
+  }
+
+  /// Suggested songs have one more action. All others keep the standard one (nil).
+  func tableView(
+    _ tableView: UITableView,
+    trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath
+  )
+    -> UISwipeActionsConfiguration? {
+    guard let playerIndex = PlayerIndex.create(from: indexPath),
+          PlayerSectionCategory(rawValue: indexPath.section) != .userQueue,
+          let song = player.getPlayable(at: playerIndex)?.asSong,
+          player.suggestions?.getMark(of: song) != nil
+    else { return nil }
+
+    func createAction(
+      title: String,
+      style: UIContextualAction.Style,
+      _ takeOut: @escaping (Song) -> ()
+    )
+      -> UIContextualAction {
+      UIContextualAction(style: style, title: title) { [weak self] _, _, completionHandler in
+        // the queue can have changed since the swipe
+        guard let self, let currentIndex = PlayerIndex.create(from: indexPath),
+              player.getPlayable(at: currentIndex) == song
+        else { return completionHandler(false) }
+        takeOut(song)
+        self.tableView.deleteRows(at: [indexPath], with: .fade)
+        completionHandler(true)
+      }
+    }
+    let remove = createAction(title: "Remove", style: .destructive) { [weak self] in
+      self?.appDelegate.removeSuggestion($0, isNotifying: false)
+    }
+    let reject = createAction(title: "Not for Me", style: .normal) { [weak self] in
+      self?.appDelegate.rejectSuggestion($0, isNotifying: false)
+    }
+    reject.backgroundColor = UIColor(red: 0.702, green: 0.286, blue: 0.039, alpha: 1)
+    let configuration = UISwipeActionsConfiguration(actions: [remove, reject])
+    // removing has no confirmation, so it needs a tap
+    configuration.performsFirstActionWithFullSwipe = false
+    return configuration
+  }
+
   // Override to support editing the table view.
   func tableView(
     _ tableView: UITableView,

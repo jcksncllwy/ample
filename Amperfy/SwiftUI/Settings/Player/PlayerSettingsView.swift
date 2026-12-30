@@ -64,6 +64,43 @@ struct PlayerSettingsView: View {
     ))
   }
 
+  private struct PlaylistItem {
+    let id: String
+    let name: String
+  }
+
+  @State
+  private var playlists = [PlaylistItem]()
+  @State
+  private var suggestionPlaylistName = "None"
+
+  private var account: Account? {
+    settings.activeAccountInfo.map { appDelegate.storage.main.library.getAccount(info: $0) }
+  }
+
+  private func refreshSuggestions() {
+    guard let account else { return }
+    playlists = appDelegate.storage.main.library.getPlaylists(for: account)
+      .filter { !$0.id.isEmpty }
+      .map { PlaylistItem(id: $0.id, name: $0.name) }
+      .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    let id = appDelegate.player.suggestions?.getPlaylistId(for: account)
+    let chosenId = appDelegate.storage.settings.accounts.getSetting(account.info).read
+      .suggestionPlaylistId ?? ""
+    suggestionPlaylistName = playlists.first { $0.id == id }?.name ??
+      (chosenId.isEmpty ? "None" : "Not available")
+  }
+
+  private func chooseSuggestions(playlistId: String) {
+    guard let account else { return }
+    appDelegate.storage.settings.accounts.updateSetting(account.info) {
+      $0.suggestionPlaylistId = playlistId
+    }
+    appDelegate.player.suggestions?.didSourceChange()
+    appDelegate.player.suggestions?.refresh(for: account, isForced: true)
+    refreshSuggestions()
+  }
+
   private func updateCacheFormat(_ format: CacheTranscodingFormatPreference) {
     settings.cacheTranscodingFormatPreference = format
   }
@@ -120,6 +157,20 @@ struct PlayerSettingsView: View {
             )
           },
           footer: "When the queue ends, automatically continue playback using Instant Mix to find similar songs."
+        )
+
+        SettingsSection(
+          content: {
+            SettingsRow(title: "Suggestions") {
+              Menu(suggestionPlaylistName) {
+                Button("None") { chooseSuggestions(playlistId: "") }
+                ForEach(playlists, id: \.id) { playlist in
+                  Button(playlist.name) { chooseSuggestions(playlistId: playlist.id) }
+                }
+              }
+            }
+          },
+          footer: "Shuffle can mix in the songs of this playlist. They are marked with a sparkle and stay out of all other shuffles unless they are favorites. A playlist named “Suggested” is used automatically."
         )
 
         // Streaming Format Settings
@@ -211,6 +262,11 @@ struct PlayerSettingsView: View {
     .navigationBarTitleDisplayMode(.inline)
     .onAppear {
       appDelegate.userStatistics.visited(.settingsPlayer)
+      refreshSuggestions()
+      appDelegate.player.suggestions?.refresh(for: account)
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .suggestionsChanged)) { _ in
+      refreshSuggestions()
     }
   }
 }

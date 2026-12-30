@@ -408,6 +408,14 @@ public struct AccountSetting: Sendable, Codable {
     set { _isScrobbleStreamedItems = newValue }
   }
 
+  /// The playlist whose songs are suggested. Nil: not chosen yet, empty: none
+  // optional: settings stored before this property existed must still decode
+  private var _suggestionPlaylistId: String?
+  public var suggestionPlaylistId: String? {
+    get { _suggestionPlaylistId }
+    set { _suggestionPlaylistId = newValue }
+  }
+
   private var _libraryDisplaySettings: LibraryDisplaySettings = .defaultSettings
   public var libraryDisplaySettings: LibraryDisplaySettings {
     get { _libraryDisplaySettings }

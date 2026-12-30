@@ -51,7 +51,10 @@ class ContextQueueNextSectionHeader: UIView {
   weak var autoplayButton: UIButton!
 
   @IBOutlet
-  weak var autoplayTrailingConstraint: NSLayoutConstraint!
+  weak var suggestionsButton: UIButton!
+
+  @IBOutlet
+  weak var buttonsTrailingConstraint: NSLayoutConstraint!
 
   required init?(coder aDecoder: NSCoder) {
     super.init(coder: aDecoder)
@@ -60,6 +63,12 @@ class ContextQueueNextSectionHeader: UIView {
     player.addNotifier(notifier: self)
     self.playerHandler = PlayerUIHandler(player: player, style: .popupPlayer)
     refreshShuffleAndRepeatVisibility()
+    appDelegate.notificationHandler.register(
+      self,
+      selector: #selector(refreshButtons),
+      name: .suggestionsChanged,
+      object: nil
+    )
   }
 
   /// The queue inspector (no popup player as root view, macOS only) is displayed next to the
@@ -82,28 +91,43 @@ class ContextQueueNextSectionHeader: UIView {
   func refresh() {
     contextNameLabel.text = "\(player.contextName)"
     refreshCurrentlyPlayingInfo()
-    configureAutoplayButtonPosition()
-    playerHandler?.refreshRepeatButton(repeatButton: repeatButton)
-    playerHandler?.refreshShuffleButton(shuffleButton: shuffleButton)
-    playerHandler?.refreshAutoplayButton(autoplayButton: autoplayButton)
+    configureButtonPosition()
+    refreshButtons()
   }
 
-  func configureAutoplayButtonPosition() {
-    autoplayTrailingConstraint.isActive = false
-    if isInQueueInspector {
-      autoplayTrailingConstraint = autoplayButton.trailingAnchor.constraint(
-        equalTo: safeAreaLayoutGuide.trailingAnchor,
-        constant: -8.0
-      )
-    } else {
-      autoplayTrailingConstraint = autoplayButton.trailingAnchor.constraint(
-        equalTo: shuffleButton.leadingAnchor,
-        constant: -8.0
-      )
+  @objc
+  private func refreshButtons() {
+    playerHandler?.refreshRepeatButton(repeatButton: repeatButton)
+    playerHandler?.refreshShuffleButton(shuffleButton: shuffleButton)
+    playerHandler?.refreshSuggestionsButton(suggestionsButton: suggestionsButton)
+    playerHandler?.refreshAutoplayButton(autoplayButton: autoplayButton)
+    if player.playerMode == .podcast {
+      repeatButton.isHidden = true
+      shuffleButton.isHidden = true
     }
-    NSLayoutConstraint.activate([
-      autoplayTrailingConstraint,
-    ])
+    configureButtonLook()
+  }
+
+  /// The touch area of a button is larger than what is visible of it
+  private static let buttonInset: CGFloat = 4
+
+  private func configureButtonPosition() {
+    // the visible part ends at the margin, or close to the edge in the narrow queue inspector
+    buttonsTrailingConstraint.constant = -Self.buttonInset -
+      (isInQueueInspector ? Self.margin.right - 8 : 0)
+  }
+
+  private func configureButtonLook() {
+    for button in [autoplayButton, shuffleButton, suggestionsButton, repeatButton] {
+      button?.configuration?.background.backgroundInsets = NSDirectionalEdgeInsets(
+        top: Self.buttonInset,
+        leading: Self.buttonInset,
+        bottom: Self.buttonInset,
+        trailing: Self.buttonInset
+      )
+      button?.configuration?.contentInsets = .zero
+      button?.configuration?.cornerStyle = .capsule
+    }
   }
 
   func refreshCurrentlyPlayingInfo() {
@@ -122,20 +146,27 @@ class ContextQueueNextSectionHeader: UIView {
   @IBAction
   func pressedShuffle(_ sender: Any) {
     playerHandler?.shuffleButtonPushed()
-    playerHandler?.refreshShuffleButton(shuffleButton: shuffleButton)
+    refreshButtons()
+    rootView?.scrollToCurrentlyPlayingRow()
+  }
+
+  @IBAction
+  func pressedSuggestions(_ sender: Any) {
+    playerHandler?.suggestionsButtonPushed()
+    refreshButtons()
     rootView?.scrollToCurrentlyPlayingRow()
   }
 
   @IBAction
   func pressedRepeat(_ sender: Any) {
     playerHandler?.repeatButtonPushed()
-    playerHandler?.refreshRepeatButton(repeatButton: repeatButton)
+    refreshButtons()
   }
 
   @IBAction
   func pressedAutoplay(_ sender: Any) {
     playerHandler?.autoplayButtonPushed()
-    playerHandler?.refreshAutoplayButton(autoplayButton: autoplayButton)
+    refreshButtons()
   }
 }
 
@@ -161,11 +192,11 @@ extension ContextQueueNextSectionHeader: MusicPlayable {
   func didArtworkChange() {}
 
   func didShuffleChange() {
-    playerHandler?.refreshShuffleButton(shuffleButton: shuffleButton)
+    refreshButtons()
   }
 
   func didRepeatChange() {
-    playerHandler?.refreshRepeatButton(repeatButton: repeatButton)
+    refreshButtons()
   }
 
   func didPlaybackRateChange() {}

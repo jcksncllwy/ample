@@ -149,6 +149,10 @@ class EntityPreviewActionBuilder {
     if !ratingFavActions.isEmpty {
       menuActions.append(UIMenu(options: .displayInline, children: ratingFavActions))
     }
+    if let song = (entityContainer as? AbstractPlayable)?.asSong,
+       appDelegate.player.suggestions?.getMark(of: song) != nil {
+      menuActions.append(createSuggestionMenu(song: song))
+    }
     if isAddToPlaylist {
       elementHandlingActions.append(createAddToPlaylistAction())
     }
@@ -531,6 +535,21 @@ class EntityPreviewActionBuilder {
       }
       self.reloadRootView()
     }
+  }
+
+  /// For a song that is in the queue as a suggestion
+  private func createSuggestionMenu(song: Song) -> UIMenu {
+    var actions = [
+      UIAction(title: "Not for Me", image: .suggestionReject) { action in
+        self.appDelegate.rejectSuggestion(song)
+      },
+    ]
+    if appDelegate.player.suggestions?.isUpcoming(song) ?? false {
+      actions.append(UIAction(title: "Remove from Queue", image: .suggestionRemove) { action in
+        self.appDelegate.removeSuggestion(song)
+      })
+    }
+    return UIMenu(options: .displayInline, children: actions)
   }
 
   private func createRatingMenu(libraryEntity: AbstractLibraryEntity) -> UIMenu {

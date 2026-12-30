@@ -82,6 +82,8 @@ class PlayableTableCell: BasicTableCell {
 
   private var ratingStackView: UIStackView?
   private var ratingStarViews: [UIImageView] = []
+  /// Marks a suggested song in the queue, below the artist
+  private let suggestionLabel = UILabel()
 
   static var rowHeight: CGFloat { scaledRowHeight(contentHeight: 48.0) }
   /// The artwork is square and as high as the row content (see xib)
@@ -136,6 +138,7 @@ class PlayableTableCell: BasicTableCell {
       selectionStyle = .none
       downloadProgress.isHidden = true
       setupRatingStars()
+      setupSuggestionLabel()
       resetForReuse()
     }
   }
@@ -172,6 +175,39 @@ class PlayableTableCell: BasicTableCell {
     ])
 
     ratingStackView = stackView
+  }
+
+  private func setupSuggestionLabel() {
+    suggestionLabel.font = .preferredFont(forTextStyle: .footnote)
+    suggestionLabel.adjustsFontForContentSizeCategory = true
+    suggestionLabel.maximumContentSizeCategory = .extraExtraLarge
+    suggestionLabel.textColor = .label
+    suggestionLabel.isHidden = true
+    let stackView = artistLabel.superview as? UIStackView
+    stackView?.addArrangedSubview(suggestionLabel)
+  }
+
+  private func refreshSuggestionMark(playable: AbstractPlayable) {
+    let mark = playerIndexCb != nil ?
+      appDelegate.player.suggestions?.getMark(of: playable) : nil
+    // side by side in regular width: no place for a third line
+    let isOwnLine = traitCollection.horizontalSizeClass != .regular
+    suggestionLabel.isHidden = mark == nil || !isOwnLine
+    // three lines have to fit into the row
+    // (`spacing` itself is reset by the xib with every change of the traits)
+    let spacing = suggestionLabel.isHidden ? UIStackView.spacingUseDefault : -2
+    let stackView = artistLabel.superview as? UIStackView
+    stackView?.setCustomSpacing(spacing, after: titleLabel)
+    stackView?.setCustomSpacing(spacing, after: artistLabel)
+    artistLabel.accessibilityLabel = nil
+    guard let mark else { return }
+    if isOwnLine {
+      suggestionLabel.attributedText = SuggestionMark.createText(mark.text, for: suggestionLabel)
+      suggestionLabel.accessibilityLabel = mark.text
+    } else {
+      artistLabel.attributedText = SuggestionMark.createText(playable.creatorName, for: artistLabel)
+      artistLabel.accessibilityLabel = "\(mark.text), \(playable.creatorName)"
+    }
   }
 
   private func updateRatingDisplay(rating: Int) {
@@ -358,6 +394,7 @@ class PlayableTableCell: BasicTableCell {
     }
 
     refreshSubtitleColor()
+    refreshSuggestionMark(playable: playable)
     refreshCacheAndDuration(userSettings: userSettings)
 
     // Update rating display for songs (only if setting is enabled)

@@ -68,6 +68,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
     case paused
   }
 
+  weak var suggestions: QueueSuggestions?
   var autoplayFiller: AutoplayQueueFiller?
   private var autoplayWait = AutoplayWait.no {
     didSet { updateAutoplayBackgroundActivity() }
@@ -144,6 +145,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       playbackRate: playerStatus.playbackRate,
       autoStartPlayback: !settings.user.isPlaybackStartOnlyOnPlay
     )
+    suggestions?.didStartSong()
   }
 
   // BackendAudioPlayerNotifiable
@@ -246,6 +248,8 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   // BackendAudioPlayerNotifiable
   func playNext() {
     removeAutoplaySongsIfDisabled()
+    // repeated from the start
+    if nextPlayerIndex?.queueType == .prev { suggestions?.willStartNextRound() }
     if let nextPlayerIndex = nextPlayerIndex {
       play(playerIndex: nextPlayerIndex)
     } else if settings.user.isAutoplayEnabled,
@@ -257,6 +261,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       autoplayFiller.hurry()
     } else {
       stop()
+      suggestions?.didStopAtEnd()
     }
   }
 
@@ -335,6 +340,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       queueHandler.appendAutoplaySongs(songs)
       autoplayFiller?.markAsSuggested(songs)
       autoplayQueuedIds.formUnion(songs.map { $0.objectID })
+      suggestions?.update()
       notifyPlaylistUpdated()
     }
     guard autoplayWait == .nextSong else { return }
@@ -343,6 +349,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       play(playerIndex: nextPlayerIndex)
     } else {
       stop()
+      suggestions?.didStopAtEnd()
     }
   }
 
@@ -353,8 +360,12 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
           playerStatus.playerMode == .music else { return }
     let upcomingSongs = queueHandler.getAllNextQueueItems()
     var isAnyRemoved = false
+    // suggestions between these songs have no place anymore
+    let firstIndex = upcomingSongs.firstIndex { autoplayQueuedIds.contains($0.objectID) }
     for (index, song) in upcomingSongs.enumerated().reversed()
-      where autoplayQueuedIds.contains(song.objectID) {
+      where autoplayQueuedIds.contains(song.objectID) ||
+      index > firstIndex ?? .max && suggestions?.getMark(of: song) != nil {
+      suggestions?.didDrop(song)
       queueHandler.removePlayable(at: PlayerIndex(queueType: .next, index: index))
       autoplayFiller?.unmarkAsSuggested(song)
       isAnyRemoved = true

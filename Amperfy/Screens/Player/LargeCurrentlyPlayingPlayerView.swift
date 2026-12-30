@@ -130,6 +130,8 @@ class LargeCurrentlyPlayingPlayerView: UIView, UIGestureRecognizerDelegate {
   private var visualizerHostingView: SwiftUIContentView?
   private var displayElement: LargeDisplayElement = .artwork
   private var ratingView: RatingView?
+  /// Between artwork and title, in the place of the rating
+  private let suggestionLabel = UILabel()
 
   @IBOutlet
   weak var upperContainerView: UIView!
@@ -235,6 +237,31 @@ class LargeCurrentlyPlayingPlayerView: UIView, UIGestureRecognizerDelegate {
       ratingView!.heightAnchor.constraint(equalToConstant: 36),
       ratingView!.widthAnchor.constraint(equalToConstant: 180),
     ])
+
+    suggestionLabel.translatesAutoresizingMaskIntoConstraints = false
+    suggestionLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+    suggestionLabel.textColor = .label
+    suggestionLabel.isHidden = true
+    addSubview(suggestionLabel)
+    NSLayoutConstraint.activate([
+      suggestionLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+      suggestionLabel.trailingAnchor.constraint(lessThanOrEqualTo: detailsContainer.trailingAnchor),
+      // a little closer to the title: on small devices there is hardly any space
+      suggestionLabel.centerYAnchor.constraint(equalTo: spacerGuide.centerYAnchor, constant: 4),
+    ])
+  }
+
+  private func refreshSuggestionMark() {
+    guard !appDelegate.storage.settings.user.isShowRating,
+          let mark = appDelegate.player.suggestions?
+          .getMark(of: appDelegate.player.currentlyPlaying)
+    else {
+      suggestionLabel.isHidden = true
+      return
+    }
+    suggestionLabel.attributedText = SuggestionMark.createText(mark.text, for: suggestionLabel)
+    suggestionLabel.accessibilityLabel = mark.text
+    suggestionLabel.isHidden = false
   }
 
   @objc
@@ -426,8 +453,11 @@ class LargeCurrentlyPlayingPlayerView: UIView, UIGestureRecognizerDelegate {
       artistLabel: artistLabel,
       albumLabel: albumLabel,
       albumButton: albumButton,
-      albumContainerView: albumContainerView
+      albumContainerView: albumContainerView,
+      // the rating takes the place of the line above the title
+      isSuggestionMarkedAtArtist: appDelegate.storage.settings.user.isShowRating
     )
+    refreshSuggestionMark()
     rootView?.refreshFavoriteButton(button: favoriteButton)
     rootView?.refreshOptionButton(button: optionsButton, rootView: rootView)
     refreshRating()

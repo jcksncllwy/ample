@@ -526,6 +526,7 @@ class AlbumsCommonVCInteractions {
     let randomAlbums = displayedAlbumsMO[randomPick: 5].compactMap { Album(managedObject: $0) }
     var songs = [AbstractPlayable]()
     randomAlbums.forEach { songs.append(contentsOf: $0.playables) }
+    songs = appDelegate.player.withoutSuggestions(songs)
     return PlayContext(
       name: filterTitle,
       playables: Array(songs.prefix(appDelegate.player.maxSongsToAddOnce))

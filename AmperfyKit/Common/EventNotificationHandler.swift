@@ -44,6 +44,9 @@ extension Notification.Name {
   // posted by the background library sync after its newest elements step and at its natural end
   public static let librarySongsSynced = Notification
     .Name(rawValue: "de.amperfy.library.songs.synced")
+  // suggestions became available, unavailable or changed
+  public static let suggestionsChanged = Notification
+    .Name(rawValue: "de.amperfy.suggestions.changed")
 }
 
 // MARK: - DownloadNotification

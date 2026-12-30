@@ -413,6 +413,38 @@ public class Playlist: Identifyable {
     library.saveContext()
   }
 
+  /// Inserts one after the other, but saves only once. Each index counts the ones inserted before.
+  func insert(oneByOne insertions: [(playable: AbstractPlayable, index: Int)]) {
+    var isAnyInserted = false
+    for (playable, index) in insertions where index >= 0 && index <= orderedItems.count {
+      let orders = getOrdersToInsert(at: index, itemToInsertCount: 1, isMove: false)
+      createAndInsertPlaylistItem(for: playable, atIndex: index, withOrder: orders?.first ?? 0)
+      if orders == nil { reassignOrder() }
+      updateDuration(byIncreasingDuration: playable.duration)
+      isAnyInserted = true
+    }
+    guard isAnyInserted else { return }
+    updateChangeDate()
+    updateArtworkItems()
+    library.saveContext()
+  }
+
+  /// Removes all at once and saves only once
+  func remove(at indices: IndexSet) {
+    let items = orderedItems
+    let removedItems = indices.filter { $0 < items.count }
+      .compactMap { items.object(at: $0) as? PlaylistItemMO }
+    guard !removedItems.isEmpty else { return }
+    let duration = removedItems.reduce(0) { $0 + Int($1.playable.combinedDuration) }
+    managedObject.mutableOrderedSetValue(forKey: #keyPath(PlaylistMO.items))
+      .removeObjects(in: removedItems)
+    removedItems.forEach { library.deletePlaylistItemMO(item: $0) }
+    updateDuration(byReducingDuration: duration)
+    updateChangeDate()
+    updateArtworkItems()
+    library.saveContext()
+  }
+
   public func movePlaylistItem(fromIndex: Int, to: Int) {
     guard fromIndex >= 0, fromIndex < managedObject.items.count, to >= 0,
           to < managedObject.items.count, fromIndex != to else { return }

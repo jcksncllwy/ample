@@ -242,6 +242,24 @@ class PlayerUIHandler: NSObject {
     shuffleButton.isSelected = player.isShuffle
   }
 
+  func suggestionsButtonPushed() {
+    appDelegate.toggleSuggestions()
+  }
+
+  /// The button is only displayed if there is a source of suggestions
+  func refreshSuggestionsButton(suggestionsButton: UIButton) {
+    let isOn = player.suggestions?.isOn ?? false
+    let isAvailable = player.playerMode == .music && player.suggestions?.isAvailable ?? false
+    suggestionsButton.accessibilityLabel = isOn ? "Suggestions On" : "Suggestions Off"
+    var config = UIButton.Configuration.player(isSelected: isOn)
+    config.image = .suggestions
+      .withConfiguration(UIImage.SymbolConfiguration(scale: .medium))
+    suggestionsButton.configuration = config
+    suggestionsButton.isHidden = !isAvailable || isShuffleAndRepeatHidden
+    suggestionsButton.isEnabled = appDelegate.storage.settings.user.isPlayerShuffleButtonEnabled
+    suggestionsButton.isSelected = isOn
+  }
+
   func refreshAutoplayButton(autoplayButton: UIButton) {
     let isActive = appDelegate.storage.settings.user.isAutoplayEnabled
     autoplayButton.accessibilityLabel = isActive ? "Autoplay On" : "Autoplay Off"
@@ -304,9 +322,11 @@ class PlayerUIHandler: NSObject {
     artistLabel: UILabel,
     albumLabel: UILabel? = nil,
     albumButton: UIButton? = nil,
-    albumContainerView: UIView? = nil
+    albumContainerView: UIView? = nil,
+    isSuggestionMarkedAtArtist: Bool = true
   ) {
     refreshArtwork(artworkImage: artworkImage)
+    artistLabel.accessibilityLabel = nil
     if let playableInfo = player.currentlyPlaying {
       if playableInfo.isRadio {
         // For radios, show stream metadata if available, otherwise show station name
@@ -326,7 +346,16 @@ class PlayerUIHandler: NSObject {
         albumLabel?.text = playableInfo.asSong?.album?.name ?? ""
         albumButton?.isEnabled = playableInfo.isSong
         albumContainerView?.isHidden = !playableInfo.isSong
-        artistLabel.text = playableInfo.creatorName
+        if isSuggestionMarkedAtArtist,
+           let mark = player.suggestions?.getMark(of: playableInfo) {
+          artistLabel.attributedText = SuggestionMark.createText(
+            playableInfo.creatorName,
+            for: artistLabel
+          )
+          artistLabel.accessibilityLabel = "\(mark.text), \(playableInfo.creatorName)"
+        } else {
+          artistLabel.text = playableInfo.creatorName
+        }
       }
     } else {
       switch player.playerMode {

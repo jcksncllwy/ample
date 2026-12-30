@@ -70,7 +70,11 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
       playContextCb: handleHeaderPlay,
       player: appDelegate.player,
       isInfoAlwaysHidden: false,
-      shuffleContextCb: handleHeaderShuffle
+      shuffleContextCb: handleHeaderShuffle,
+      isSuggestionsAvailableCb: { [weak self] in
+        guard let self, displayFilter == .favorites else { return false }
+        return appDelegate.player.suggestions?.isAvailable(for: account) ?? false
+      }
     )
     detailHeaderView = LibraryElementDetailTableHeaderView.createTableHeader(
       rootView: self,
@@ -106,6 +110,17 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
       name: .librarySongsSynced,
       object: nil
     )
+    appDelegate.notificationHandler.register(
+      self,
+      selector: #selector(handleSuggestionsChanged),
+      name: .suggestionsChanged,
+      object: nil
+    )
+  }
+
+  @objc
+  private func handleSuggestionsChanged() {
+    detailHeaderView?.refresh()
   }
 
   private var songCountText: String {
@@ -228,6 +243,7 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
     case .newest, .recent:
       break
     case .favorites:
+      appDelegate.player.suggestions?.refresh(for: account)
       Task { @MainActor in
         do {
           try await self.appDelegate.getMeta(self.account.info).librarySyncer

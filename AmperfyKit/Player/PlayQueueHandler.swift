@@ -19,6 +19,7 @@
 //  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //
 
+import CoreData
 import Foundation
 
 public class PlayQueueHandler {
@@ -212,6 +213,64 @@ public class PlayQueueHandler {
       setCurrentIndex(-1)
     }
     playerQueues.appendContextQueue(playables: songs)
+  }
+
+  /// Inserts songs in front of the upcoming songs with the given indices, which don't count the
+  /// inserted ones. In the other order, a song goes behind the one that is before it here: at the
+  /// end, switching shuffle off while it is playing would jump there.
+  func insertIntoContextQueue(_ insertions: [(song: Song, index: Int)]) {
+    let offset = currentIndex + 1
+    var active = [(playable: AbstractPlayable, index: Int)]()
+    var inactive = [(playable: AbstractPlayable, index: Int)]()
+    let activeIds = playerQueues.activeQueue.playables.map { $0.objectID }
+    var inactiveIds = playerQueues.inactiveQueue.playables.map { $0.objectID }
+    for insertion in insertions.sorted(by: { $0.index < $1.index }) {
+      let index = offset + insertion.index
+      guard index <= activeIds.count else { continue }
+      active.append((insertion.song, index + active.count))
+      let previousIndex = index > 0 ? inactiveIds.firstIndex(of: activeIds[index - 1]) : nil
+      let inactiveIndex = previousIndex.map { $0 + 1 } ?? 0
+      inactive.append((insertion.song, inactiveIndex))
+      inactiveIds.insert(insertion.song.objectID, at: inactiveIndex)
+    }
+    playerQueues.activeQueue.insert(oneByOne: active)
+    playerQueues.inactiveQueue.insert(oneByOne: inactive)
+  }
+
+  /// Removes songs from both orders, but never the one that is playing. Returns the removed ones.
+  @discardableResult
+  func removeFromContextQueue(
+    onlyUpcoming: Bool,
+    where isRemoved: (AbstractPlayable) -> Bool
+  )
+    -> [AbstractPlayable] {
+    let index = currentIndex
+    let first = onlyUpcoming ? index + 1 : 0
+    var indices = IndexSet()
+    var removed = [AbstractPlayable]()
+    for (position, playable) in activeQueue.playables.enumerated().dropFirst(first)
+      where position != index || isUserQueuePlaying {
+      guard isRemoved(playable) else { continue }
+      indices.insert(position)
+      removed.append(playable)
+    }
+    guard !removed.isEmpty else { return [] }
+
+    var inactiveIndices = IndexSet()
+    var positions = [NSManagedObjectID: [Int]]()
+    for (position, playable) in playerQueues.inactiveQueue.playables.enumerated() {
+      positions[playable.objectID, default: []].append(position)
+    }
+    for playable in removed {
+      guard let position = positions[playable.objectID]?.first else { continue }
+      positions[playable.objectID]?.removeFirst()
+      inactiveIndices.insert(position)
+    }
+    activeQueue.remove(at: indices)
+    playerQueues.inactiveQueue.remove(at: inactiveIndices)
+    // while the user queue is playing, the current index is the song before it
+    setCurrentIndex(index - indices.count(in: 0 ..< max(0, index + (isUserQueuePlaying ? 1 : 0))))
+    return removed
   }
 
   func insertUserQueue(playables: [AbstractPlayable]) {

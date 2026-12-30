@@ -64,8 +64,15 @@ final class AutoplayQueueFiller {
   private var runningRequests = Set<NSManagedObjectID>()
   private var deadline = Date.distantFuture
 
-  init(source: AutoplaySongSource) {
+  /// Suggested songs are added by the player, and only while suggestions are on
+  private let withoutSuggestionsCB: ([Song]) -> [Song]
+
+  init(
+    source: AutoplaySongSource,
+    withoutSuggestionsCB: @escaping ([Song]) -> [Song] = { $0 }
+  ) {
     self.source = source
+    self.withoutSuggestionsCB = withoutSuggestionsCB
   }
 
   func markAsListened(_ song: Song) {
@@ -234,7 +241,8 @@ final class AutoplayQueueFiller {
   )
     -> [AutoplaySong] {
     source.load(pool.filter { isExisting($0) && infoCache[$0.objectID] == nil })
-    return pool.compactMap { song in
+    let existing = pool.filter { isExisting($0) }
+    return withoutSuggestionsCB(existing).compactMap { song in
       guard isUsable(song, for: account), source.isPlayable(song: song) else { return nil }
       let info = getInfo(song)
       songs[info.id] = song

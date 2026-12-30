@@ -36,6 +36,8 @@ struct PlayShuffleInfoConfiguration {
   var isShuffleOnContextNeccessary: Bool = true
   var shuffleContextCb: GetPlayContextCallback?
   var isEmbeddedInOtherView: Bool = false
+  /// Adds a row with "Shuffle with suggestions" while this returns true
+  var isSuggestionsAvailableCb: (() -> Bool)?
 }
 
 // MARK: - LibraryElementDetailTableHeaderView
@@ -54,6 +56,13 @@ class LibraryElementDetailTableHeaderView: UIView {
   static let margin = UIView.defaultMarginMiddleElement
 
   private var config: PlayShuffleInfoConfiguration?
+
+  private static let suggestionsRowHeight: CGFloat = 44
+  private static let suggestionsRowSpacing: CGFloat = 10
+  private var suggestionsButton: UIButton?
+  private var isSuggestionsButtonShown: Bool {
+    config?.isSuggestionsAvailableCb?() ?? false
+  }
 
   required init?(coder aDecoder: NSCoder) {
     super.init(coder: aDecoder)
@@ -119,6 +128,62 @@ class LibraryElementDetailTableHeaderView: UIView {
     infoContainerView.isHidden = config
       .isInfoAlwaysHidden || (traitCollection.horizontalSizeClass == .compact)
     infoLabel.text = config.infoCB?() ?? ""
+    refreshSuggestionsButton()
+  }
+
+  /// The row appears and disappears with the suggestions
+  private func refreshSuggestionsButton() {
+    let isShown = isSuggestionsButtonShown
+    if isShown, suggestionsButton == nil { createSuggestionsButton() }
+    suggestionsButton?.isHidden = !isShown
+    suggestionsButton?.isEnabled = playShuffledButton.isEnabled
+    guard let tableView = superview?.superview as? UITableView,
+          let header = tableView.tableHeaderView, header === superview
+    else { return }
+    let height = Self.frameHeight +
+      (isShown ? Self.suggestionsRowHeight + Self.suggestionsRowSpacing : 0)
+    guard header.frame.height != height else { return }
+    header.frame.size.height = height
+    frame.size.height = height
+    // the table view only takes over a new height with the assignment
+    tableView.tableHeaderView = header
+  }
+
+  private func createSuggestionsButton() {
+    guard let buttonRow = infoContainerView.superview?.superview else { return }
+    var config = UIButton.Configuration.plain()
+    config.image = .suggestions
+    config.imagePadding = 8
+    config.title = "Shuffle with suggestions"
+    config.titleLineBreakMode = .byTruncatingTail
+    config.background.backgroundColor = .secondarySystemFill
+    config.background.cornerRadius = 10
+    config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+      var outgoing = incoming
+      outgoing.font = .systemFont(ofSize: 17)
+      return outgoing
+    }
+    let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
+      self?.shuffleWithSuggestions()
+    })
+    button.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(button)
+    NSLayoutConstraint.activate([
+      button.topAnchor.constraint(
+        equalTo: buttonRow.bottomAnchor, constant: Self.suggestionsRowSpacing
+      ),
+      button.leadingAnchor.constraint(equalTo: buttonRow.leadingAnchor),
+      button.trailingAnchor.constraint(equalTo: buttonRow.trailingAnchor),
+      button.heightAnchor.constraint(equalToConstant: Self.suggestionsRowHeight),
+    ])
+    suggestionsButton = button
+  }
+
+  private func shuffleWithSuggestions() {
+    guard let config, let context = config.shuffleContextCb?() ?? config.playContextCb?()
+    else { return }
+    Haptics.success.vibrate(isHapticsEnabled: appDelegate.storage.settings.user.isHapticsEnabled)
+    config.player.playShuffledWithSuggestions(context: context)
   }
 
   @IBAction
@@ -175,10 +240,12 @@ class LibraryElementDetailTableHeaderView: UIView {
     playAllButton.isEnabled = true
     playShuffledButton.isEnabled = !(config?.isShuffleOnContextNeccessary ?? true) || appDelegate
       .storage.settings.user.isPlayerShuffleButtonEnabled
+    suggestionsButton?.isEnabled = playShuffledButton.isEnabled
   }
 
   func deactivate() {
     playAllButton.isEnabled = false
     playShuffledButton.isEnabled = false
+    suggestionsButton?.isEnabled = false
   }
 }

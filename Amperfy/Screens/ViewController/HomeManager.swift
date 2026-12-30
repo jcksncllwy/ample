@@ -338,14 +338,16 @@ class HomeManager: NSObject {
   }
 
   func updateRandomSongs(isOfflineMode: Bool) async {
+    // more than needed, because the suggested ones are taken out
     let randomSongs = storage.main.library.getRandomSongs(
       for: account,
-      count: Self.sectionMaxItemCount,
+      count: Self.sectionMaxItemCount * 3,
       onlyCached: isOfflineMode
     )
-    data[.randomSongs] = randomSongs.compactMap {
-      HomeItem(section: .randomSongs, playableContainable: $0)
-    }
+    data[.randomSongs] = appDelegate.player.withoutSuggestions(randomSongs)
+      .prefix(Self.sectionMaxItemCount).compactMap {
+        HomeItem(section: .randomSongs, playableContainable: $0)
+      }
     applySnapshotCB?()
   }
 

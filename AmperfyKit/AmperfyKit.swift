@@ -162,7 +162,7 @@ public class AmperKit {
     playerAudioSessionHandler!.configureObserverForAudioSessionInterruption()
     backendAudioPlayer.triggerReinsertPlayableCB = curPlayer.play
     let networkMonitor = networkMonitor
-    curPlayer.autoplayFiller = AutoplayQueueFiller(source: LibraryAutoplaySongSource(
+    let songSource = LibraryAutoplaySongSource(
       library: storage.main.library,
       networkMonitor: networkMonitor,
       getLibrarySyncerCB: { [weak self] accountInfo in
@@ -172,7 +172,29 @@ public class AmperKit {
         backendAudioPlayer?.streamingTranscodings
           .isTranscodingActive(networkMonitor: networkMonitor) ?? false
       }
-    ))
+    )
+    let settings = storage.settings
+    let suggestions = QueueSuggestions(
+      library: storage.main.library,
+      playerStatus: playerData,
+      queueHandler: queueHandler,
+      source: PlaylistSuggestionSource(
+        library: storage.main.library,
+        getChosenPlaylistIdCB: { settings.accounts.getSetting($0).read.suggestionPlaylistId },
+        getLibrarySyncerCB: { [weak self] in self?.getMeta($0).librarySyncer }
+      ),
+      isOnlineCB: { networkMonitor.isConnectedToNetwork && settings.user.isOnlineMode },
+      isPlayableCB: {
+        songSource.isPlayable(song: $0) && ($0.isCached || settings.user.isOnlineMode)
+      },
+      sendRatingCB: { [weak self] song, rating in
+        guard let self, let account = song.account else { throw BackendError.noCredentials }
+        try await getMeta(account.info).librarySyncer.setRating(song: song, rating: rating)
+      }
+    )
+    curPlayer.autoplayFiller = AutoplayQueueFiller(source: songSource) { [weak suggestions] in
+      suggestions?.withoutSuggestions($0).compactMap { $0.asSong } ?? $0
+    }
     backendAudioPlayer.updateEqualizerEnabled(isEnabled: storage.settings.user.isEqualizerEnabled)
     backendAudioPlayer
       .updateEqualizerSetting(eqSetting: storage.settings.user.activeEqualizerSetting)
@@ -194,7 +216,8 @@ public class AmperKit {
       musicPlayer: curPlayer,
       library: storage.main.library,
       backendAudioPlayer: backendAudioPlayer,
-      userStatistics: userStatistics
+      userStatistics: userStatistics,
+      suggestions: suggestions
     )
 
     playerNowPlayingInfoCenterHandler = NowPlayingInfoCenterHandler(

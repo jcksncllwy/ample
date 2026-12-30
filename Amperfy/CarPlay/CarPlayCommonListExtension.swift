@@ -672,7 +672,7 @@ extension CarPlaySceneDelegate {
       }
     let playContext = PlayContext(
       name: "Random\(onlyCached ? " Cached" : "") Albums",
-      playables: songs
+      playables: appDelegate.player.withoutSuggestions(songs)
     )
     appDelegate.player.play(context: playContext)
     displayNowPlaying {}

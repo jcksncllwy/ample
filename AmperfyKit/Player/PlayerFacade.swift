@@ -95,6 +95,8 @@ public struct PlayContext {
   let playables: [AbstractPlayable]
   let type: PlayerMode
   public var isKeepIndexDuringShuffle: Bool = false
+  /// Set if the songs are from a playlist
+  private(set) var playlistId: String?
 
   public init() {
     self.name = ""
@@ -108,6 +110,7 @@ public struct PlayContext {
     self.index = 0
     self.playables = containable.playables
     self.type = containable.playContextType
+    self.playlistId = (containable as? Playlist)?.id
     containable.playedViaContext()
   }
 
@@ -130,6 +133,7 @@ public struct PlayContext {
     self.index = index
     self.playables = playables
     self.type = containable.playContextType
+    self.playlistId = (containable as? Playlist)?.id
     containable.playedViaContext()
   }
 
@@ -191,6 +195,7 @@ public protocol PlayerFacade {
   var duration: Double { get }
   var isShuffle: Bool { get }
   func toggleShuffle()
+  var suggestions: QueueSuggestions? { get }
   var playbackRate: PlaybackRate { get }
   func setPlaybackRate(_: PlaybackRate)
   var repeatMode: RepeatMode { get }
@@ -228,6 +233,7 @@ public protocol PlayerFacade {
   func play()
   func play(context: PlayContext)
   func playShuffled(context: PlayContext)
+  func playShuffledWithSuggestions(context: PlayContext)
   func play(playerIndex: PlayerIndex)
   func pause()
   func togglePlayPause()
@@ -249,6 +255,11 @@ public protocol PlayerFacade {
 }
 
 extension PlayerFacade {
+  /// For random picks: suggested songs come only when the user asks for them
+  public func withoutSuggestions<T: AbstractPlayable>(_ playables: [T]) -> [T] {
+    suggestions?.withoutSuggestions(playables).compactMap { $0 as? T } ?? playables
+  }
+
   public var maxSongsToAddOnce: Int { 500 }
   public var skipForwardPodcastInterval: Double { 30.0 }
   public var skipBackwardPodcastInterval: Double { 15.0 }
@@ -319,6 +330,7 @@ class PlayerFacadeImpl: PlayerFacade {
   private let backendAudioPlayer: BackendAudioPlayer
   private let musicPlayer: AudioPlayer
   private let userStatistics: UserStatistics
+  let suggestions: QueueSuggestions?
 
   init(
     playerStatus: PlayerStatusPersistent,
@@ -326,13 +338,17 @@ class PlayerFacadeImpl: PlayerFacade {
     musicPlayer: AudioPlayer,
     library: LibraryStorage,
     backendAudioPlayer: BackendAudioPlayer,
-    userStatistics: UserStatistics
+    userStatistics: UserStatistics,
+    suggestions: QueueSuggestions? = nil
   ) {
     self.playerStatus = playerStatus
     self.queueHandler = queueHandler
     self.backendAudioPlayer = backendAudioPlayer
     self.musicPlayer = musicPlayer
     self.userStatistics = userStatistics
+    self.suggestions = suggestions
+    suggestions?.player = musicPlayer
+    musicPlayer.suggestions = suggestions
   }
 
   var prevQueueCount: Int {
@@ -447,6 +463,11 @@ class PlayerFacadeImpl: PlayerFacade {
   }
 
   func toggleShuffle() {
+    if isShuffle {
+      suggestions?.prepareShuffleOff()
+    } else {
+      suggestions?.prepareShuffle()
+    }
     playerStatus.setShuffle(!isShuffle)
     musicPlayer.notifyShuffleUpdated()
     musicPlayer.notifyPlaylistUpdated()
@@ -535,6 +556,7 @@ class PlayerFacadeImpl: PlayerFacade {
 
   func logout(account: Account) {
     if queueHandler.logout(account: account) {
+      suggestions?.startNewQueue()
       stop()
     }
   }
@@ -551,21 +573,25 @@ class PlayerFacadeImpl: PlayerFacade {
   }
 
   func insertContextQueue(playables: [AbstractPlayable]) {
+    suggestions?.willUserAdd(playables)
     queueHandler.insertContextQueue(playables: playables)
     musicPlayer.notifyPlaylistUpdated()
   }
 
   func appendContextQueue(playables: [AbstractPlayable]) {
+    suggestions?.willUserAdd(playables)
     queueHandler.appendContextQueue(playables: playables)
     musicPlayer.notifyPlaylistUpdated()
   }
 
   func insertUserQueue(playables: [AbstractPlayable]) {
+    suggestions?.willUserAdd(playables)
     queueHandler.insertUserQueue(playables: playables)
     musicPlayer.notifyPlaylistUpdated()
   }
 
   func appendUserQueue(playables: [AbstractPlayable]) {
+    suggestions?.willUserAdd(playables)
     queueHandler.appendUserQueue(playables: playables)
     musicPlayer.notifyPlaylistUpdated()
   }
@@ -581,10 +607,17 @@ class PlayerFacadeImpl: PlayerFacade {
   }
 
   func removePlayable(at: PlayerIndex) {
+    if at.queueType != .user, playerMode == .music, let playable = getPlayable(at: at) {
+      suggestions?.didUserRemove(playable)
+    }
     queueHandler.removePlayable(at: at)
   }
 
   func movePlayable(from: PlayerIndex, to: PlayerIndex) {
+    if from.queueType != to.queueType, from.queueType == .user || to.queueType == .user,
+       let playable = getPlayable(at: from) {
+      suggestions?.didUserChoose([playable])
+    }
     queueHandler.movePlayable(from: from, to: to)
   }
 
@@ -601,6 +634,8 @@ class PlayerFacadeImpl: PlayerFacade {
       }
     }
     queueHandler.clearContextQueue()
+    suggestions?.startNewQueue()
+    musicPlayer.notifyShuffleUpdated()
   }
 
   func clearQueues() {
@@ -609,6 +644,7 @@ class PlayerFacadeImpl: PlayerFacade {
     switch playerStatus.playerMode {
     case .music:
       queueHandler.clearUserQueue()
+      suggestions?.startNewQueue()
     case .podcast:
       break
     }
@@ -625,6 +661,9 @@ class PlayerFacadeImpl: PlayerFacade {
       playerStatus.setShuffle(false)
       musicPlayer.notifyShuffleUpdated()
     }
+    if playerMode == .music, context.getActivePlayable() != nil {
+      suggestions?.startNewQueue(context: context)
+    }
     musicPlayer.play(context: context)
     musicPlayer.notifyPlaylistUpdated()
   }
@@ -638,11 +677,20 @@ class PlayerFacadeImpl: PlayerFacade {
     setPlayerModeForContextPlay(context.type)
     guard !context.playables.isEmpty else { return }
     if playerStatus.isShuffle { playerStatus.setShuffle(false) }
-    let shuffleContext = context.getWithShuffledIndex()
+    if playerMode == .music { suggestions?.startNewQueue(context: context) }
+    // plain, even if the songs include suggested ones
+    let plainContext = suggestions?.prepareForPlainShuffle(context: context) ?? context
+    let shuffleContext = plainContext.getWithShuffledIndex()
     musicPlayer.play(context: shuffleContext)
     playerStatus.setShuffle(true)
     musicPlayer.notifyShuffleUpdated()
     musicPlayer.notifyPlaylistUpdated()
+  }
+
+  func playShuffledWithSuggestions(context: PlayContext) {
+    playShuffled(context: context)
+    guard !context.playables.isEmpty else { return }
+    suggestions?.setOn(true)
   }
 
   func play(playerIndex: PlayerIndex) {

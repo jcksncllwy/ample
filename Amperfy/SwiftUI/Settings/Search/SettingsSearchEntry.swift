@@ -416,6 +416,12 @@ extension SettingsSearchEntry {
     ),
     .init(
       page: .player,
+      title: "Suggestions",
+      sectionText: "Shuffle can mix in the songs of this playlist. They are marked with a sparkle and stay out of all other shuffles unless they are favorites. A playlist named “Suggested” is used automatically.",
+      keywords: "suggest recommendations recommended discover new music random"
+    ),
+    .init(
+      page: .player,
       title: "Cellular Streaming\nFormat (Transcoding)",
       sectionText: "Select a transcoding format for streaming while using Cellular. Transcoding is recommended for better compatibility.",
       keywords: "mobile data 4G 5G LTE codec quality mp3 raw original"

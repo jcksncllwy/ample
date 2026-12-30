@@ -2019,6 +2019,21 @@ public class LibraryStorage: PlayableFileCachable {
     return playlists?.lazy.compactMap { Playlist(library: self, managedObject: $0) }.first
   }
 
+  /// The name has to match exactly. The player's queues are playlists too, but not meant here.
+  func getPlaylist(for account: Account, name: String) -> Playlist? {
+    let fetchRequest: NSFetchRequest<PlaylistMO> = PlaylistMO.fetchRequest()
+    fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+      getFetchPredicate(forAccount: account),
+      PlaylistMO.excludeSystemPlaylistsFetchPredicate,
+      NSPredicate(format: "%K == %@", #keyPath(PlaylistMO.name), NSString(string: name)),
+    ])
+    fetchRequest.sortDescriptors = [
+      NSSortDescriptor(key: #keyPath(PlaylistMO.id), ascending: true),
+    ]
+    let playlists = (try? context.fetch(fetchRequest)) ?? []
+    return playlists.first { !$0.id.isEmpty }.map { Playlist(library: self, managedObject: $0) }
+  }
+
   func getPlaylist(viaPlaylistFromOtherContext: Playlist) -> Playlist? {
     guard let foundManagedPlaylist = context
       .object(with: viaPlaylistFromOtherContext.managedObject.objectID) as? PlaylistMO

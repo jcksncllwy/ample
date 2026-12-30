@@ -65,6 +65,7 @@
 		504415C72EE865D1005E8429 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504415C62EE865D1005E8429 /* Settings.swift */; };
 		504627EA2B73B44C00F481F8 /* PopupPlayerVC.xib in Resources */ = {isa = PBXBuildFile; fileRef = 504627E92B73B44C00F481F8 /* PopupPlayerVC.xib */; };
 		5047B7082E3CB90C00D5090C /* PlayerUIHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5047B7072E3CB8D400D5090C /* PlayerUIHandler.swift */; };
+		A0AA10022F10000000000014 /* SuggestionActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000013 /* SuggestionActions.swift */; };
 		504B441728D6EB370033982C /* ArtworkDisplaySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504B441628D6EB370033982C /* ArtworkDisplaySettings.swift */; };
 		504B441928D6F0920033982C /* LicenseSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504B441828D6F0920033982C /* LicenseSettingsView.swift */; };
 		504B441D28D7A6330033982C /* XCallbackURLsSetttingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504B441C28D7A6330033982C /* XCallbackURLsSetttingsView.swift */; };
@@ -216,7 +217,9 @@
 		50BE5D552850F4E700156FC6 /* UtilitiesTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5090963726496A9500DD9826 /* UtilitiesTest.swift */; };
 		50BE5D562850F4E700156FC6 /* PlayQueueHandlerTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5011712D27453D1300B7C08D /* PlayQueueHandlerTest.swift */; };
 		A0AA10012F10000000000008 /* AutoplayPlayerTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10012F10000000000007 /* AutoplayPlayerTest.swift */; };
+		A0AA10022F10000000000010 /* SuggestionPlayerTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000009 /* SuggestionPlayerTest.swift */; };
 		A0AA10012F10000000000006 /* AutoplaySongPickerTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10012F10000000000005 /* AutoplaySongPickerTest.swift */; };
+		A0AA10022F10000000000008 /* SuggestionWeaverTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000007 /* SuggestionWeaverTest.swift */; };
 		50BE5D572850F4F600156FC6 /* album_missing_artistId.xml in Resources */ = {isa = PBXBuildFile; fileRef = 50ED2B9227BB932700331BF7 /* album_missing_artistId.xml */; };
 		50BE5D582850F4F600156FC6 /* artist_example_1.xml in Resources */ = {isa = PBXBuildFile; fileRef = 50AB92C526661F5800DCE45C /* artist_example_1.xml */; };
 		50BE5D592850F4F600156FC6 /* album_multidisc_example_1.xml in Resources */ = {isa = PBXBuildFile; fileRef = 5067E371278C1DC900807A78 /* album_multidisc_example_1.xml */; };
@@ -452,6 +455,9 @@
 		50C9D6D8284FAB88007F18D0 /* PlayerUtil.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501171292743F25300B7C08D /* PlayerUtil.swift */; };
 		A0AA10012F10000000000004 /* AutoplayQueueFiller.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10012F10000000000003 /* AutoplayQueueFiller.swift */; };
 		A0AA10012F10000000000002 /* AutoplaySongPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10012F10000000000001 /* AutoplaySongPicker.swift */; };
+		A0AA10022F10000000000006 /* QueueSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000005 /* QueueSuggestions.swift */; };
+		A0AA10022F10000000000004 /* SuggestionSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000003 /* SuggestionSource.swift */; };
+		A0AA10022F10000000000002 /* SuggestionWeaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000001 /* SuggestionWeaver.swift */; };
 		50C9D6D9284FAB88007F18D0 /* EmbeddedArtworkExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50048F962759186A0087EDFB /* EmbeddedArtworkExtractor.swift */; };
 		50C9D6DB284FAB88007F18D0 /* AudioSessionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501171332756A73000B7C08D /* AudioSessionHandler.swift */; };
 		50C9D6DC284FAB88007F18D0 /* RemoteCommandCenterHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501171312756778300B7C08D /* RemoteCommandCenterHandler.swift */; };
@@ -466,6 +472,7 @@
 		50C9D70628507573007F18D0 /* ClockTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C16C2321E7A3AC00F086F0 /* ClockTime.swift */; };
 		50C9D70C2850759B007F18D0 /* PlayIndicator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 509D55E6280FD5E000E0E0B5 /* PlayIndicator.swift */; };
 		50C9D70D2850759B007F18D0 /* ToastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501999DB26806B8600F72D37 /* ToastView.swift */; };
+		A0AA10022F10000000000012 /* MessageBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA10022F10000000000011 /* MessageBar.swift */; };
 		50C9D70F2850759B007F18D0 /* BasicButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5009863D2208CC1E0057A1A6 /* BasicButton.swift */; };
 		50C9D7102850759B007F18D0 /* OptionsButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5009863B2208CB650057A1A6 /* OptionsButton.swift */; };
 		50C9D7112850759B007F18D0 /* BasicTableCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50675E6C25F61163005737FD /* BasicTableCell.swift */; };
@@ -673,10 +680,15 @@
 		501171292743F25300B7C08D /* PlayerUtil.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerUtil.swift; sourceTree = "<group>"; };
 		A0AA10012F10000000000003 /* AutoplayQueueFiller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoplayQueueFiller.swift; sourceTree = "<group>"; };
 		A0AA10012F10000000000001 /* AutoplaySongPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoplaySongPicker.swift; sourceTree = "<group>"; };
+		A0AA10022F10000000000005 /* QueueSuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueSuggestions.swift; sourceTree = "<group>"; };
+		A0AA10022F10000000000003 /* SuggestionSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionSource.swift; sourceTree = "<group>"; };
+		A0AA10022F10000000000001 /* SuggestionWeaver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionWeaver.swift; sourceTree = "<group>"; };
 		5011712B2744FDD700B7C08D /* PlayQueueHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayQueueHandler.swift; sourceTree = "<group>"; };
 		5011712D27453D1300B7C08D /* PlayQueueHandlerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayQueueHandlerTest.swift; sourceTree = "<group>"; };
 		A0AA10012F10000000000007 /* AutoplayPlayerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoplayPlayerTest.swift; sourceTree = "<group>"; };
+		A0AA10022F10000000000009 /* SuggestionPlayerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionPlayerTest.swift; sourceTree = "<group>"; };
 		A0AA10012F10000000000005 /* AutoplaySongPickerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoplaySongPickerTest.swift; sourceTree = "<group>"; };
+		A0AA10022F10000000000007 /* SuggestionWeaverTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionWeaverTest.swift; sourceTree = "<group>"; };
 		5011712F27565B2A00B7C08D /* PlayerFacade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerFacade.swift; sourceTree = "<group>"; };
 		501171312756778300B7C08D /* RemoteCommandCenterHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCommandCenterHandler.swift; sourceTree = "<group>"; };
 		501171332756A73000B7C08D /* AudioSessionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionHandler.swift; sourceTree = "<group>"; };
@@ -696,6 +708,7 @@
 		5019441A2B7A049A00082D2E /* PopupPlayer+Visuals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopupPlayer+Visuals.swift"; sourceTree = "<group>"; };
 		5019441C2B7ACB0800082D2E /* PopupPlayer+Animations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PopupPlayer+Animations.swift"; sourceTree = "<group>"; };
 		501999DB26806B8600F72D37 /* ToastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToastView.swift; sourceTree = "<group>"; };
+		A0AA10022F10000000000011 /* MessageBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageBar.swift; sourceTree = "<group>"; };
 		501A7D1E26808A9D0055A51B /* podcast_episodes.xml */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = podcast_episodes.xml; sourceTree = "<group>"; };
 		501A7D1F26808A9D0055A51B /* podcasts.xml */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = podcasts.xml; sourceTree = "<group>"; };
 		501A7D2226808AC10055A51B /* PodcastsParserTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PodcastsParserTest.swift; sourceTree = "<group>"; };
@@ -762,6 +775,7 @@
 		5046DAF12689B97600B3C37E /* AbstractPlayableMO+CoreDataClass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AbstractPlayableMO+CoreDataClass.swift"; sourceTree = "<group>"; };
 		5046DAF22689B97600B3C37E /* AbstractPlayableMO+CoreDataProperties.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AbstractPlayableMO+CoreDataProperties.swift"; sourceTree = "<group>"; };
 		5047B7072E3CB8D400D5090C /* PlayerUIHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerUIHandler.swift; sourceTree = "<group>"; };
+		A0AA10022F10000000000013 /* SuggestionActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionActions.swift; sourceTree = "<group>"; };
 		504AE7B127BECFDD00571BA5 /* EntityImageView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = EntityImageView.xib; sourceTree = "<group>"; };
 		504AE7B327BECFF300571BA5 /* EntityImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntityImageView.swift; sourceTree = "<group>"; };
 		504B441628D6EB370033982C /* ArtworkDisplaySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkDisplaySettings.swift; sourceTree = "<group>"; };
@@ -1319,6 +1333,7 @@
 				500B7D4821EDD6250083ED6F /* ViewCreator.swift */,
 				509D55E6280FD5E000E0E0B5 /* PlayIndicator.swift */,
 				501999DB26806B8600F72D37 /* ToastView.swift */,
+				A0AA10022F10000000000011 /* MessageBar.swift */,
 				50DE29EE2B90642E00ABA78E /* SelectionAccessory.swift */,
 				C6A1E0012F0A000100ABCDEF /* ReorderableListEditor.swift */,
 			);
@@ -1435,6 +1450,7 @@
 			isa = PBXGroup;
 			children = (
 				5047B7072E3CB8D400D5090C /* PlayerUIHandler.swift */,
+				A0AA10022F10000000000013 /* SuggestionActions.swift */,
 				509357512E3BF47800CD4075 /* MiniPlayerView.swift */,
 				504627E92B73B44C00F481F8 /* PopupPlayerVC.xib */,
 				5058708F21DEBBCA0043896F /* PopupPlayerVC.swift */,
@@ -1688,7 +1704,9 @@
 				5095F98B23C8389E008B0805 /* MusicPlayerTest.swift */,
 				5011712D27453D1300B7C08D /* PlayQueueHandlerTest.swift */,
 				A0AA10012F10000000000007 /* AutoplayPlayerTest.swift */,
+				A0AA10022F10000000000009 /* SuggestionPlayerTest.swift */,
 				A0AA10012F10000000000005 /* AutoplaySongPickerTest.swift */,
+				A0AA10022F10000000000007 /* SuggestionWeaverTest.swift */,
 			);
 			path = Player;
 			sourceTree = "<group>";
@@ -2284,6 +2302,9 @@
 				501171292743F25300B7C08D /* PlayerUtil.swift */,
 				A0AA10012F10000000000003 /* AutoplayQueueFiller.swift */,
 				A0AA10012F10000000000001 /* AutoplaySongPicker.swift */,
+				A0AA10022F10000000000005 /* QueueSuggestions.swift */,
+				A0AA10022F10000000000003 /* SuggestionSource.swift */,
+				A0AA10022F10000000000001 /* SuggestionWeaver.swift */,
 				5011712B2744FDD700B7C08D /* PlayQueueHandler.swift */,
 				501171312756778300B7C08D /* RemoteCommandCenterHandler.swift */,
 				501171352756A8E100B7C08D /* NowPlayingInfoCenterHandler.swift */,
@@ -2695,6 +2716,7 @@
 				50AC4E5328D909730091FF33 /* EventLogSettingsView.swift in Sources */,
 				50AFA1492632E83100F198DD /* GenericDetailTableHeader.swift in Sources */,
 				5047B7082E3CB90C00D5090C /* PlayerUIHandler.swift in Sources */,
+				A0AA10022F10000000000014 /* SuggestionActions.swift in Sources */,
 				504B442228D8EBB20033982C /* MailView.swift in Sources */,
 				5058709021DEBBCA0043896F /* PopupPlayerVC.swift in Sources */,
 				50E936DB2F100C7800C1C504 /* RatingAppEnum.swift in Sources */,
@@ -2754,6 +2776,7 @@
 				50C171582D107DC300C0C53A /* PlaylistAddIndexesVC.swift in Sources */,
 				5005939928E5C5E5008C8DF6 /* MultiPickerView.swift in Sources */,
 				50C9D70D2850759B007F18D0 /* ToastView.swift in Sources */,
+				A0AA10022F10000000000012 /* MessageBar.swift in Sources */,
 				50BE5D9728511C3200156FC6 /* Amperfy.xcdatamodeld in Sources */,
 				5007CE4721EF6A8E00BC5CBA /* PlaylistDetailVC.swift in Sources */,
 				50AAB9F32F0154EB004A39C6 /* SeekToPlaybackTimeIntent.swift in Sources */,
@@ -2935,6 +2958,9 @@
 				50C9D6D8284FAB88007F18D0 /* PlayerUtil.swift in Sources */,
 				A0AA10012F10000000000004 /* AutoplayQueueFiller.swift in Sources */,
 				A0AA10012F10000000000002 /* AutoplaySongPicker.swift in Sources */,
+				A0AA10022F10000000000006 /* QueueSuggestions.swift in Sources */,
+				A0AA10022F10000000000004 /* SuggestionSource.swift in Sources */,
+				A0AA10022F10000000000002 /* SuggestionWeaver.swift in Sources */,
 				50C9D6C5284FAB0C007F18D0 /* Utilities.swift in Sources */,
 				50C9D6B6284FAA87007F18D0 /* PodcastEpisode.swift in Sources */,
 				50C9D65D284FAA0B007F18D0 /* PlaylistParserDelegate.swift in Sources */,
@@ -3057,7 +3083,9 @@
 				50BE5D902850F50F00156FC6 /* PodcastEpisodesExample2ParserTest.swift in Sources */,
 				50BE5D562850F4E700156FC6 /* PlayQueueHandlerTest.swift in Sources */,
 				A0AA10012F10000000000008 /* AutoplayPlayerTest.swift in Sources */,
+				A0AA10022F10000000000010 /* SuggestionPlayerTest.swift in Sources */,
 				A0AA10012F10000000000006 /* AutoplaySongPickerTest.swift in Sources */,
+				A0AA10022F10000000000008 /* SuggestionWeaverTest.swift in Sources */,
 				50BE5D4A2850F4C900156FC6 /* SongTest.swift in Sources */,
 				3E259BB6C3BA5E7278C240AF /* DownloadTest.swift in Sources */,
 				907A960F28CAA324B82D4903 /* SongsFetchedResultsControllerTest.swift in Sources */,

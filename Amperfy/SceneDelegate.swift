@@ -219,6 +219,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
     appDelegate.quickActionsManager.handleSavedShortCutItemIfSaved()
     appDelegate.rebuildMainMenu()
+    if let accountInfo = appDelegate.storage.settings.accounts.active {
+      appDelegate.player.suggestions?
+        .refresh(for: appDelegate.storage.main.library.getAccount(info: accountInfo))
+    }
   }
 
   func sceneWillResignActive(_ scene: UIScene) {
