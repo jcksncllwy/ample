@@ -134,6 +134,11 @@ public final class QueueSuggestions {
   private let log = OSLog(subsystem: "Amperfy", category: "Suggestions")
 
   weak var player: AudioPlayer?
+  weak var vibe: VibeQueue?
+  /// While a list of the queue is dragged or scrolled, its rows must not move
+  public func setTouchCheck(for list: String, _ isTouchedCB: @escaping () -> Bool) {
+    vibe?.touchChecks[list] = isTouchedCB
+  }
 
   private(set) var state: State {
     didSet {
@@ -225,7 +230,7 @@ public final class QueueSuggestions {
 
   // MARK: Switching on and off
 
-  /// Switching on doesn't change the order of a shuffled queue
+  /// Switching on doesn't change the order of a shuffled queue, unless it follows the vibe
   public func setOn(_ isOn: Bool) {
     guard isOn != state.isOn, isMusic else { return }
     if isOn {
@@ -233,15 +238,18 @@ public final class QueueSuggestions {
       if !playerStatus.isShuffle {
         prepareShuffle()
         playerStatus.setShuffle(true)
+        vibe?.didShuffle()
       }
       state.isOn = true
       state.gap = SuggestionWeaver.randomGap()
       // however long the queue is already playing, the next song is not a suggestion
       addSuggestions(songsSinceLast: isSuggestion(playingContextItem) ? 0 : 1)
+      vibe?.didSwitch(on: true)
       refresh(for: queueAccount)
     } else {
       state.isOn = false
       removeSuggestions(onlyUpcoming: true)
+      vibe?.didSwitch(on: false)
     }
     notifyShuffleUpdated()
   }
@@ -309,6 +317,7 @@ public final class QueueSuggestions {
 
   /// A new queue always starts without suggestions
   func startNewQueue(context: PlayContext? = nil) {
+    vibe?.startNewQueue()
     queueNumber += 1
     lastOfRoundKey = nil
     var newState = State()
@@ -390,6 +399,7 @@ public final class QueueSuggestions {
     guard playerStatus.isShuffle, isAvailable(for: account) else {
       state.isOn = false
       removeSuggestions(onlyUpcoming: true)
+      vibe?.didSwitch(on: false)
       notifyShuffleUpdated()
       return true
     }
@@ -795,7 +805,12 @@ public final class QueueSuggestions {
       queueHandler.currentlyPlaying
   }
 
-  private func isSuggestion(_ playable: AbstractPlayable?) -> Bool {
+  /// The user has put it into the queue
+  func isChosen(_ playable: AbstractPlayable) -> Bool {
+    state.chosen.contains(getKey(playable))
+  }
+
+  func isSuggestion(_ playable: AbstractPlayable?) -> Bool {
     guard !state.marks.isEmpty, let playable, !playable.isFavorite else { return false }
     return state.marks[getKey(playable)] != nil
   }

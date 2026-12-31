@@ -626,6 +626,8 @@ extension CarPlaySceneDelegate {
     ]
     listItem.handler = { [weak self] item, completion in
       guard let self = self else { completion(); return }
+      var playContext = playContext
+      playContext.isSongTapped = true
       appDelegate.player.from(.car).play(context: playContext)
       displayNowPlaying {
         completion()

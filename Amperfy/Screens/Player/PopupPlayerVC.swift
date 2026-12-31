@@ -79,6 +79,9 @@ class PopupPlayerVC: UIViewController, UIScrollViewDelegate {
     tableView.dragInteractionEnabled = true
 
     player = appDelegate.player
+    player.suggestions?.setTouchCheck(for: "player") { [weak tableView] in
+      tableView?.isTouchedOrMoving ?? false
+    }
     player.addNotifier(notifier: self)
     playerHandler = PlayerUIHandler(player: player, style: .popupPlayer)
     heartFeedback.onEnd = { [weak self] in self?.refreshFavoriteButtons() }

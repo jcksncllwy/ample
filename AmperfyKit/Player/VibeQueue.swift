@@ -43,6 +43,12 @@ final class VibeQueue {
   /// The user has put the song into its place
   private let isFixedCB: (AbstractPlayable) -> Bool
   private var infos = [NSManagedObjectID: Info]()
+  /// A song that has to stay the next one
+  var getPreloadedCB: (() -> AbstractPlayable?)?
+  /// Rows must not move under a finger
+  var touchChecks = [String: () -> Bool]()
+  /// The order has changed while no song did
+  var onReordered: (() -> ())?
 
   var session: VibeSession { store.session }
 
@@ -64,6 +70,11 @@ final class VibeQueue {
     self.isFixedCB = isFixedCB
   }
 
+  private var account: AccountInfo? { queueHandler.currentMusicItem?.account?.info }
+
+  /// Without an address there are no sounds, and nothing is written down
+  private var isRecording: Bool { account.map { sounds.isOn(for: $0) } ?? false }
+
   // MARK: The queue
 
   func startNewQueue() {
@@ -73,17 +84,18 @@ final class VibeQueue {
 
   /// Every song gets its turn
   func didShuffle() {
+    guard isRecording else { return }
     let keys = getUpcoming().map { $0.info.key }
     store.update { $0.setTurns(upcoming: keys) }
   }
 
-  /// A repeated queue is about to start again. All its songs are still to come then.
-  func willStartNextRound(_ playables: [AbstractPlayable]) {
-    let keys = playables.map { getInfo($0).key }
-    store.update { $0.startNextRound(upcoming: keys) }
+  /// The user has moved a song within the queue
+  func didMove(_ playable: AbstractPlayable) {
+    guard isRecording else { return }
+    store.update { $0.didMove(getInfo(playable).key) }
   }
 
-  func logout(_ account: AccountInfo) {
+  func forget(_ account: AccountInfo) {
     infos.removeAll()
     store.update { $0.removeAccount(account) }
   }
@@ -92,6 +104,7 @@ final class VibeQueue {
 
   /// `isChosen`: the user has tapped this very song
   func didStart(_ play: ListeningReporter.Play, isChosen: Bool) {
+    guard sounds.isOn(for: play.account) else { return }
     let info = getInfo(play.song)
     store.update {
       $0.didStart(
@@ -122,17 +135,80 @@ final class VibeQueue {
     store.update { $0.takeBack(statement: statement) }
   }
 
+  // MARK: When to steer
+
+  /// Call before the next song is chosen: it already has to be the right one
+  func willPlayNext() {
+    guard session.plays.last?.how == .skipped else { return }
+    steer()
+  }
+
+  /// Returns whether the order has changed
+  func didStartSong() -> Bool {
+    guard !isTouched, let last = session.plays.last else { return false }
+    let before = session.plays.dropLast().last?.how
+    guard before == .finished || before == .liked || last.how == .chosen else { return false }
+    return steer(keep: VibeRules.keptAfterFinished)
+  }
+
+  /// A like, a thumbs down or an Undo
+  func didOpinionChange() {
+    guard !isTouched, steer(keep: preloadedCount) else { return }
+    onReordered?()
+  }
+
+  func didSwitch(on isOn: Bool) {
+    if isOn { steer(keep: preloadedCount) } else { sortByTurn(keep: preloadedCount) }
+  }
+
+  /// Call at the last song of a repeated queue. All others get new turns and are still to come.
+  func startNextRound() {
+    guard isSteering, let account, let sounds = sounds.getSounds(for: account) else { return }
+    let previous = queueHandler.getAllPrevQueueItems().map { ($0, getInfo($0)) }
+    let current = queueHandler.isUserQueuePlaying ? nil : queueHandler.currentMusicItem
+    let keys = previous.map { $0.1.key } + [current].compactMap { $0 }.map { getInfo($0).key }
+    store.update { $0.startNextRound(upcoming: keys) }
+    guard let order = getOrder(of: previous, keep: 0, sounds: sounds, account: account)
+    else { return }
+    queueHandler.reorderPrevious(order)
+    store.update { $0.isSteered = true }
+  }
+
+  private var isTouched: Bool { touchChecks.values.contains { $0() } }
+
+  private var preloadedCount: Int {
+    guard let preloaded = getPreloadedCB?(), queueHandler.userQueueCount == 0,
+          queueHandler.getNextQueueItem(at: 0) == preloaded else { return 0 }
+    return 1
+  }
+
   // MARK: Steering
+
+  var isSteering: Bool {
+    isOnCB() && playerStatus.playerMode == .music && playerStatus.isShuffle
+  }
 
   /// - Parameter keep: so many of the next songs stay where they are
   /// - Returns: whether the order has changed
   @discardableResult
   func steer(keep: Int = 0) -> Bool {
-    guard isOnCB(), playerStatus.playerMode == .music, playerStatus.isShuffle,
-          let account = queueHandler.currentMusicItem?.account?.info,
-          let sounds = sounds.getSounds(for: account) else { return false }
+    guard isSteering, let account, let sounds = sounds.getSounds(for: account)
+    else { return false }
     let upcoming = getUpcoming()
-    store.update { $0.addTurns(upcoming: upcoming.map { $0.info.key }) }
+    guard let order = getOrder(of: upcoming, keep: keep, sounds: sounds, account: account),
+          queueHandler.reorderUpcoming(order) else { return false }
+    store.update { $0.isSteered = true }
+    return true
+  }
+
+  /// Nil with sounds for too few songs
+  private func getOrder(
+    of upcoming: [(playable: AbstractPlayable, info: Info)], keep: Int, sounds: SongSounds,
+    account: AccountInfo
+  )
+    -> [Int]? {
+    let keys = upcoming.map { $0.info.key }
+    store.update { $0.addTurns(upcoming: keys) }
     let session = store.session
     let prefix = VibeSession.getKey(account: account, id: "")
     func createSong(key: String, artists: Set<String>, title: String) -> VibeSong {
@@ -143,7 +219,7 @@ final class VibeQueue {
       )
     }
 
-    let places = upcoming.indices.filter { !isFixedCB(upcoming[$0].playable) }
+    let places = getFreePlaces(in: upcoming)
     let queue = places.map { place in
       let info = upcoming[place].info
       return VibeSteering.Upcoming(
@@ -153,7 +229,8 @@ final class VibeQueue {
       )
     }
     let knownCount = queue.count { $0.song.vector != nil }
-    guard Double(knownCount) >= VibeRules.leastKnownPart * Double(queue.count) else { return false }
+    guard !queue.isEmpty,
+          Double(knownCount) >= VibeRules.leastKnownPart * Double(queue.count) else { return nil }
     let order = VibeSteering.steer(
       queue: queue,
       played: session.plays.map {
@@ -163,25 +240,35 @@ final class VibeQueue {
       keep: places.count { $0 < keep },
       limits: sounds.limits
     )
-    return apply(order, to: places, count: upcoming.count)
+    return expand(order, places: places, count: upcoming.count)
   }
 
   /// Back to what the shuffle has given, for the time without steering
   @discardableResult
-  func sortByTurn() -> Bool {
-    guard playerStatus.playerMode == .music, playerStatus.isShuffle else { return false }
+  func sortByTurn(keep: Int = 0) -> Bool {
+    guard session.isSteered, playerStatus.playerMode == .music, playerStatus.isShuffle
+    else { return false }
     let upcoming = getUpcoming()
-    let places = upcoming.indices.filter { !isFixedCB(upcoming[$0].playable) }
+    let places = getFreePlaces(in: upcoming).filter { $0 >= keep }
     let turns = places.map { session.getTurn(of: upcoming[$0].info.key) ?? .max }
     let order = places.indices.sorted { (turns[$0], $0) < (turns[$1], $1) }
-    return apply(order, to: places, count: upcoming.count)
+    store.update { $0.isSteered = false }
+    return queueHandler.reorderUpcoming(expand(order, places: places, count: upcoming.count))
+  }
+
+  /// What the user has put somewhere stays there
+  private func getFreePlaces(in upcoming: [(playable: AbstractPlayable, info: Info)]) -> [Int] {
+    let moved = session.moved
+    return upcoming.indices.filter {
+      !moved.contains(upcoming[$0].info.key) && !isFixedCB(upcoming[$0].playable)
+    }
   }
 
   /// `order` is about the songs at `places` only. All others stay.
-  private func apply(_ order: [Int], to places: [Int], count: Int) -> Bool {
-    var newOrder = Array(0 ..< count)
-    for (place, index) in zip(places, order) { newOrder[place] = places[index] }
-    return queueHandler.reorderUpcoming(newOrder)
+  private func expand(_ order: [Int], places: [Int], count: Int) -> [Int] {
+    var result = Array(0 ..< count)
+    for (place, index) in zip(places, order) { result[place] = places[index] }
+    return result
   }
 
   // MARK: Helper

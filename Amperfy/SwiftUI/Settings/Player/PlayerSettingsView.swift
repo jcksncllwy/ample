@@ -73,6 +73,9 @@ struct PlayerSettingsView: View {
   private var playlists = [PlaylistItem]()
   @State
   private var suggestionPlaylistName = "None"
+  /// Songs whose sound is known, nil without any
+  @State
+  private var soundCount: Int?
   @State
   private var serviceAddress = ""
   @State
@@ -132,6 +135,7 @@ struct PlayerSettingsView: View {
       $0.listeningServiceAddress = address
     }
     reports?.didAddressChange()
+    AmperKit.shared.refreshSounds()
     appDelegate.player.suggestions?.didSourceChange()
     appDelegate.player.suggestions?.refresh(for: account, isForced: true)
     appDelegate.addSuggestedToLibrary(info)
@@ -139,8 +143,20 @@ struct PlayerSettingsView: View {
     refreshReports()
   }
 
+  /// One more sentence in the footer, only with an address
+  private var soundsText: String {
+    guard reports?.isOn ?? false else { return "" }
+    guard let soundCount else {
+      return " Magic Shuffle doesn’t know yet how your songs sound."
+    }
+    return " Magic Shuffle knows how \(soundCount.formatted()) songs sound and follows what you skip and like."
+  }
+
   private func refreshReports() {
     guard let reports else { return }
+    soundCount = settings.activeAccountInfo.flatMap {
+      AmperKit.shared.getSoundCount(for: $0)
+    }
     waitingReports = reports.waitingCount
     isReportProblem = false
     guard reports.isOn else {
@@ -274,7 +290,8 @@ struct PlayerSettingsView: View {
               .foregroundColor(.secondary)
             }
           },
-          footer: "Ample reports what you play, like and dislike to a service of your own at this address, and to nobody else. Without an address, nothing is recorded or sent."
+          footer: "Ample reports what you play, like and dislike to a service of your own at this address, and to nobody else. Without an address, nothing is recorded or sent." +
+            soundsText
         )
 
         // Streaming Format Settings

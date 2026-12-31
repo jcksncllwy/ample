@@ -96,7 +96,8 @@ class BackendAudioPlayer: NSObject {
   private var userDefinedPlaybackRate: PlaybackRate = .one
   private var currentPreparedUrl: String = ""
   private var currentPlayUrl: String = ""
-  private var nextPreloadedPlayable: AbstractPlayable?
+  /// Waits in the stream already and can't be taken out of it
+  private(set) var nextPreloadedPlayable: AbstractPlayable?
   private var nextPreloadedUrl: String = ""
   /// Duration from the server metadata, used while the player can't determine it
   /// (e.g. transcoded MP3 streams without Content-Length)

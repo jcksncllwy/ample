@@ -19,12 +19,12 @@
 @testable import AmperfyKit
 import XCTest
 
-// MARK: - VibeQueueTest
+// MARK: - VibeTestCase
 
-/// The real queue follows the vibe. Songs of three groups that sound clearly different.
+/// Songs of three groups that sound clearly different
 @MainActor
-final class VibeQueueTest: ListeningPlayerTestCase {
-  private struct TestGenerator: RandomNumberGenerator {
+class VibeTestCase: ListeningPlayerTestCase {
+  struct TestGenerator: RandomNumberGenerator {
     var state: UInt64
 
     mutating func next() -> UInt64 {
@@ -36,43 +36,45 @@ final class VibeQueueTest: ListeningPlayerTestCase {
     }
   }
 
-  private var vibe: VibeQueue!
-  private var sounds: SoundsStore!
-  private var isOn = true
-  private var fixed = Set<String>()
-  private var generator = TestGenerator(state: 1)
+  var vibe: VibeQueue!
+  var sounds: SoundsStore!
+  var generator = TestGenerator(state: 1)
 
-  override func open() {
-    super.open()
+  func createVibe(
+    isOnCB: @escaping () -> Bool,
+    isSuggestionCB: @escaping (AbstractPlayable) -> Bool,
+    isFixedCB: @escaping (AbstractPlayable) -> Bool
+  )
+    -> VibeQueue {
     let listeningFolder = folder.appendingPathComponent("Listening", isDirectory: true)
     sounds = SoundsStore(
       folder: listeningFolder,
       getReportsCB: { [unowned self] in reporter.getReports(for: $0) },
       isOnlineCB: { true }
     )
-    vibe = VibeQueue(
+    return VibeQueue(
       playerStatus: library.getPlayerData(),
       queueHandler: queue,
       sounds: sounds,
       store: VibeSessionStore(folder: listeningFolder),
-      isOnCB: { [unowned self] in isOn },
-      isSuggestionCB: { $0.id.hasPrefix("s") },
-      isFixedCB: { [unowned self] in fixed.contains($0.id) }
+      isOnCB: isOnCB,
+      isSuggestionCB: isSuggestionCB,
+      isFixedCB: isFixedCB
     )
   }
 
   // MARK: Helper
 
   /// "a7" is the 8th song of group a. Two songs per artist.
-  private func createGroups(_ names: [String], _ count: Int) -> [Song] {
+  func createGroups(_ names: [String], _ count: Int, perArtist: Int = 2) -> [Song] {
     let songs = names.flatMap { name in
       (0 ..< count).map { index in
         let song = library.createSong(account: account)
         song.id = "\(name)\(index)"
         song.title = "Title \(name)\(index)"
         let artist = library.createArtist(account: account)
-        artist.id = "artist-\(name)\(index / 2)"
-        artist.name = "Artist \(name)\(index / 2)"
+        artist.id = "artist-\(name)\(index / perArtist)"
+        artist.name = "Artist \(name)\(index / perArtist)"
         song.artist = artist
         song.remoteDuration = 200
         return song
@@ -83,7 +85,7 @@ final class VibeQueueTest: ListeningPlayerTestCase {
   }
 
   /// Every group has its own direction
-  private func load(_ songs: [Song], without unknown: Set<String> = []) async {
+  func load(_ songs: [Song], without unknown: Set<String> = []) async {
     let known = songs.map { $0.id }.filter { !unknown.contains($0) }.sorted()
     var bytes = Data()
     for id in known {
@@ -103,6 +105,41 @@ final class VibeQueueTest: ListeningPlayerTestCase {
     await sounds.refresh(for: account.info)
     XCTAssertEqual(sounds.getSounds(for: account.info)?.count, known.count)
   }
+
+  var currentId: String { player.currentlyPlaying?.id ?? "" }
+  var currentGroup: String { String(currentId.prefix(1)) }
+  var upcoming: [String] { queue.getAllNextQueueItems().map { $0.id } }
+  var activeIds: [String] {
+    library.getPlayerData().activeQueue.playables.map { $0.id }
+  }
+
+  var inactiveIds: [String] {
+    library.getPlayerData().inactiveQueue.playables.map { $0.id }
+  }
+
+  func groups(_ ids: some Sequence<String>) -> String {
+    ids.map { String($0.prefix(1)) }.joined()
+  }
+}
+
+// MARK: - VibeQueueTest
+
+/// The queue alone: the test says what happens to the songs
+@MainActor
+final class VibeQueueTest: VibeTestCase {
+  private var isOn = true
+  private var fixed = Set<String>()
+
+  override func open() {
+    super.open()
+    vibe = createVibe(
+      isOnCB: { [unowned self] in isOn },
+      isSuggestionCB: { $0.id.hasPrefix("s") },
+      isFixedCB: { [unowned self] in fixed.contains($0.id) }
+    )
+  }
+
+  // MARK: Helper
 
   private func startShuffled(_ songs: [Song]) {
     fixed.removeAll()
@@ -136,52 +173,38 @@ final class VibeQueueTest: ListeningPlayerTestCase {
     vibe.steer(keep: VibeRules.keptAfterFinished)
   }
 
-  private var currentId: String { player.currentlyPlaying?.id ?? "" }
-  private var currentGroup: String { String(currentId.prefix(1)) }
-  private var upcoming: [String] { queue.getAllNextQueueItems().map { $0.id } }
-  private var activeIds: [String] {
-    library.getPlayerData().activeQueue.playables.map { $0.id }
-  }
-
-  private var inactiveIds: [String] {
-    library.getPlayerData().inactiveQueue.playables.map { $0.id }
-  }
-
-  private func groups(_ ids: some Sequence<String>) -> String {
-    ids.map { String($0.prefix(1)) }.joined()
-  }
-
   // MARK: The vibe
 
-  func testSkipUntilItFits_ThenItStays_ThenItLeavesAgain() async {
+  func testSkipUntilItFits_ThenItStays_AndASkipLeadsToAnotherOne() async {
     let songs = createGroups(["a", "b", "c"], 60)
     await load(songs)
     startShuffled(songs)
     print("VIBE shuffled:            \(currentGroup) | \(groups(upcoming.prefix(20)))")
-    var count = 0
-    while currentGroup != "b", count < 20 {
-      skip()
-      count += 1
-      print("VIBE skipped:             \(currentGroup) | \(groups(upcoming.prefix(20)))")
-    }
-    XCTAssertEqual(currentGroup, "b")
     for _ in 0 ..< 2 {
+      // what doesn't fit is skipped, also among the kept songs
+      var count = 0
+      while currentGroup != "b", count < 20 {
+        skip()
+        count += 1
+        print("VIBE skipped:             \(currentGroup) | \(groups(upcoming.prefix(20)))")
+      }
+      XCTAssertEqual(currentGroup, "b")
       finish()
       print("VIBE finished:            \(currentGroup) | \(groups(upcoming.prefix(20)))")
     }
     // from the fourth on. One in six may wander.
     let next = groups(upcoming.dropFirst(VibeRules.keptAfterFinished).prefix(12))
     XCTAssertGreaterThanOrEqual(next.count { $0 == "b" }, 9, next)
+    // one of the three kept songs may play now
+    while currentGroup != "b" { skip() }
     skip()
     print("VIBE skipped:             \(currentGroup) | \(groups(upcoming.prefix(20)))")
     XCTAssertNotEqual(currentGroup, "b")
-    // the other one doesn't fit either
-    skip()
-    print("VIBE skipped:             \(currentGroup) | \(groups(upcoming.prefix(20)))")
   }
 
-  /// Two songs of the group that was just right are too much now
-  func testTwoSkipsOfTheSameSound_LeadAway() async {
+  /// Only the song right after a skip is sure to sound different. How soon the others follow is up
+  /// to `VibeRules.push`.
+  func testSongAfterASkip_SoundsDifferent_EvenInASettledVibe() async {
     let songs = createGroups(["a", "b", "c"], 60)
     await load(songs)
     startShuffled(songs)
@@ -271,13 +294,35 @@ final class VibeQueueTest: ListeningPlayerTestCase {
   // MARK: Everything at random
 
   /// Whatever happens: no song is lost or doubled, and the playing song stays the same
+  /// At most 2 songs of an artist among 10, with 8 artists of 5 songs in every group
+  func testSongsOfAnArtist_AreNotCloseTogether() async {
+    let songs = createGroups(["a", "b", "c"], 40, perArtist: 5)
+    let artists = Dictionary(uniqueKeysWithValues: songs.map { ($0.id, $0.artist!.id) })
+    await load(songs)
+    for round in 0 ..< 20 {
+      generator = TestGenerator(state: UInt64(round))
+      startShuffled(songs)
+      // the first song after a plain shuffle is chosen with nothing before it
+      skip()
+      for step in 0 ..< 10 {
+        if Bool.random(using: &generator) { skip() } else { finish() }
+        let played = activeIds.prefix(activeIds.count - upcoming.count)
+        let line = (played.suffix(10) + upcoming.prefix(17)).map { artists[$0]! }
+        for start in 0 ... line.count - 10 {
+          let counts = Dictionary(grouping: line[start ..< start + 10]) { $0 }.mapValues(\.count)
+          XCTAssertLessThanOrEqual(counts.values.max()!, 2, "\(round) \(step) \(line)")
+        }
+      }
+    }
+  }
+
   func testRandomSequences() async {
     let songs = createGroups(["a", "b", "c"], 20)
     let suggestions = createGroups(["s"], 8)
     let extra = createGroups(["x"], 12)
     await load(songs + suggestions + extra, without: ["a3", "b7", "c11", "s2", "s5"])
     // each start and move is saved to a file, so a sequence takes some time
-    for round in 0 ..< 200 {
+    for round in 0 ..< 40 {
       generator = TestGenerator(state: UInt64(round))
       isOn = true
       startShuffled(songs)

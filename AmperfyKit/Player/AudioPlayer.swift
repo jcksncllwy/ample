@@ -69,6 +69,11 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   }
 
   weak var suggestions: QueueSuggestions?
+  weak var vibe: VibeQueue?
+  /// The song that starts now is the very one the user has tapped
+  private(set) var isSongTapped = false
+  /// The last play of a repeated queue, once the next round has got its order
+  private var playBeforeNextRound: String?
   var reporter: ListeningReporter?
   /// What the user is doing right now that can end the current song
   private var userEnd: (end: ListeningEnd, control: ListeningControl?)?
@@ -118,6 +123,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       guard !self.isShouldPauseAfterFinishedPlaying else { return nil }
       guard self.playerStatus.repeatMode != .single else { return nil }
       guard let nextPlayerIndex = self.nextPlayerIndex else { return nil }
+      if nextPlayerIndex.queueType == .prev { self.prepareNextRound() }
       return self.queueHandler.getPlayable(at: nextPlayerIndex)
     }
   }
@@ -190,6 +196,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
     )
     updateReporter()
     suggestions?.didStartSong()
+    if vibe?.didStartSong() ?? false { notifyPlaylistUpdated() }
   }
 
   // BackendAudioPlayerNotifiable
@@ -239,6 +246,19 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       updateReporter()
       notifyItemStartedPlaying()
     }
+  }
+
+  func play(context: PlayContext, isSongTapped: Bool) {
+    self.isSongTapped = isSongTapped
+    play(context: context)
+    self.isSongTapped = false
+  }
+
+  /// The user has tapped a song of the queue
+  func playTapped(_ playerIndex: PlayerIndex) {
+    isSongTapped = true
+    play(playerIndex: playerIndex)
+    isSongTapped = false
   }
 
   public func play(context: PlayContext) {
@@ -296,8 +316,9 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   // BackendAudioPlayerNotifiable
   func playNext() {
     removeAutoplaySongsIfDisabled()
+    followSkip()
     // repeated from the start
-    if nextPlayerIndex?.queueType == .prev { suggestions?.willStartNextRound() }
+    if nextPlayerIndex?.queueType == .prev { prepareNextRound() }
     if let nextPlayerIndex = nextPlayerIndex {
       play(playerIndex: nextPlayerIndex)
     } else if settings.user.isAutoplayEnabled,
@@ -311,6 +332,24 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       stop()
       suggestions?.didStopAtEnd()
     }
+  }
+
+  /// The song that comes after a skipped one already has to sound different
+  private func followSkip() {
+    guard let vibe, let reporter, let userEnd else { return }
+    updateReporter()
+    guard let play = reporter.current else { return }
+    vibe.didEnd(play, end: reporter.getEnd(of: play, userEnd.end))
+    vibe.willPlayNext()
+  }
+
+  /// Before the first song of the next round is preloaded: its order has to be known by then
+  private func prepareNextRound() {
+    guard playBeforeNextRound == nil || playBeforeNextRound != reporter?.current?.id
+    else { return }
+    suggestions?.willStartNextRound()
+    vibe?.startNextRound()
+    playBeforeNextRound = reporter?.current?.id
   }
 
   // MARK: - Autoplay

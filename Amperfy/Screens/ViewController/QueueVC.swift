@@ -80,6 +80,9 @@ class QueueVC: UIViewController {
     tableView.dragDelegate = self
     tableView.dropDelegate = self
     tableView.dragInteractionEnabled = true
+    appDelegate.player.suggestions?.setTouchCheck(for: "queue") { [weak tableView] in
+      tableView?.isTouchedOrMoving ?? false
+    }
 
     if let sectionView = ViewCreator<ContextQueuePrevSectionHeader>
       .createFromNib(withinFixedFrame: CGRect(

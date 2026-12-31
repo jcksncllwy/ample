@@ -96,6 +96,8 @@ public struct PlayContext {
   public var isEmpty: Bool { playables.isEmpty }
   let type: PlayerMode
   public var isKeepIndexDuringShuffle: Bool = false
+  /// The user has tapped the song at `index`, not a button for the whole list
+  public var isSongTapped = false
   /// Set if the songs are from a playlist
   private(set) var playlistId: String?
 
@@ -337,6 +339,7 @@ class PlayerFacadeImpl: PlayerFacade {
   private let musicPlayer: AudioPlayer
   private let userStatistics: UserStatistics
   let suggestions: QueueSuggestions?
+  private let vibe: VibeQueue?
   let reporter: ListeningReporter?
   let reactions: SongReactions?
   private var control: ListeningControl? = .app
@@ -350,7 +353,8 @@ class PlayerFacadeImpl: PlayerFacade {
     userStatistics: UserStatistics,
     suggestions: QueueSuggestions? = nil,
     reporter: ListeningReporter? = nil,
-    favorites: FavoriteUploader? = nil
+    favorites: FavoriteUploader? = nil,
+    vibe: VibeQueue? = nil
   ) {
     self.playerStatus = playerStatus
     self.queueHandler = queueHandler
@@ -362,6 +366,17 @@ class PlayerFacadeImpl: PlayerFacade {
     musicPlayer.suggestions = suggestions
     self.reporter = reporter
     musicPlayer.reporter = reporter
+    self.vibe = vibe
+    suggestions?.vibe = vibe
+    musicPlayer.vibe = vibe
+    vibe?.getPreloadedCB = { [weak backendAudioPlayer] in
+      backendAudioPlayer?.nextPreloadedPlayable
+    }
+    vibe?.onReordered = { [weak musicPlayer] in musicPlayer?.notifyPlaylistUpdated() }
+    reporter?.onStarted = { [weak vibe, weak musicPlayer] in
+      vibe?.didStart($0, isChosen: musicPlayer?.isSongTapped ?? false)
+    }
+    reporter?.onEnded = { [weak vibe] in vibe?.didEnd($0, end: $1) }
     guard let reporter, let favorites else {
       self.reactions = nil
       return
@@ -369,6 +384,7 @@ class PlayerFacadeImpl: PlayerFacade {
     let reactions = SongReactions(
       reporter: reporter,
       suggestions: suggestions,
+      vibe: vibe,
       favorites: favorites,
       updateReporterCB: { [weak musicPlayer] in musicPlayer?.updateReporter() },
       skipCB: { [weak musicPlayer] in
@@ -516,6 +532,7 @@ class PlayerFacadeImpl: PlayerFacade {
       suggestions?.prepareShuffle()
     }
     playerStatus.setShuffle(!isShuffle)
+    if isShuffle { vibe?.didShuffle() }
     musicPlayer.notifyShuffleUpdated()
     musicPlayer.notifyPlaylistUpdated()
   }
@@ -665,6 +682,9 @@ class PlayerFacadeImpl: PlayerFacade {
        let playable = getPlayable(at: from) {
       suggestions?.didUserChoose([playable])
     }
+    if playerMode == .music, to.queueType == .next, let playable = getPlayable(at: from) {
+      vibe?.didMove(playable)
+    }
     queueHandler.movePlayable(from: from, to: to)
   }
 
@@ -718,7 +738,7 @@ class PlayerFacadeImpl: PlayerFacade {
     if playerMode == .music, context.getActivePlayable() != nil {
       suggestions?.startNewQueue(context: context)
     }
-    musicPlayer.play(context: context)
+    musicPlayer.play(context: context, isSongTapped: context.isSongTapped)
     musicPlayer.notifyPlaylistUpdated()
   }
 
@@ -740,8 +760,12 @@ class PlayerFacadeImpl: PlayerFacade {
     // plain, even if the songs include suggested ones
     let plainContext = suggestions?.prepareForPlainShuffle(context: context) ?? context
     let shuffleContext = plainContext.getWithShuffledIndex()
-    musicPlayer.play(context: shuffleContext)
+    musicPlayer.play(
+      context: shuffleContext,
+      isSongTapped: context.isKeepIndexDuringShuffle
+    )
     playerStatus.setShuffle(true)
+    vibe?.didShuffle()
     musicPlayer.notifyShuffleUpdated()
     musicPlayer.notifyPlaylistUpdated()
   }
@@ -753,7 +777,7 @@ class PlayerFacadeImpl: PlayerFacade {
   }
 
   func play(playerIndex: PlayerIndex) {
-    perform(end: .picked) { musicPlayer.play(playerIndex: playerIndex) }
+    perform(end: .picked) { musicPlayer.playTapped(playerIndex) }
   }
 
   func pause() {

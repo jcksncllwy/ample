@@ -69,6 +69,9 @@ public final class ListeningReporter {
   var isSuggestedCB: ((Song) -> Bool)?
   /// A song has stopped being the current one
   var onPlayEnded: (() -> ())?
+  /// The same two moments for the vibe of the queue
+  var onStarted: ((Play) -> ())?
+  var onEnded: ((Play, ListeningEnd) -> ())?
   /// After events of this account were accepted
   var onAccepted: ((AccountInfo) -> ())?
   /// The account is gone, or its address is another one
@@ -209,6 +212,7 @@ public final class ListeningReporter {
       isSuggested: isSuggestedCB?(song) ?? false
     )
     save()
+    if let current { onStarted?(current) }
   }
 
   /// Called about once per second, and whenever playback starts, pauses or jumps
@@ -301,9 +305,14 @@ public final class ListeningReporter {
     save()
   }
 
+  /// What the user presses at a failed song or in the morning is no opinion
+  func getEnd(of play: Play, _ end: ListeningEnd) -> ListeningEnd {
+    play.isFailed ? .error : play.isAsleep ? .stopped : end
+  }
+
   func endPlay(_ end: ListeningEnd, control: ListeningControl?) {
     guard let play = current else { return }
-    let end = play.isFailed ? .error : play.isAsleep ? .stopped : end
+    let end = getEnd(of: play, end)
     let event = createEvent(
       of: play, end: end, control: end == .finished || end == .error ? nil : control
     )
@@ -314,6 +323,7 @@ public final class ListeningReporter {
     lastSample = nil
     wrapUptime = nil
     saveDrafts(for: play.account)
+    onEnded?(play, end)
     onPlayEnded?()
   }
 

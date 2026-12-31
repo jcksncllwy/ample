@@ -212,6 +212,24 @@ public class AmperKit {
         try await getMeta(account.info).librarySyncer.setRating(song: song, rating: rating)
       }
     )
+    let sounds = SoundsStore(
+      folder: listeningFolder,
+      getReportsCB: { reporter.getReports(for: $0) },
+      isOnlineCB: isOnlineCB
+    )
+    sounds.onChanged = { _ in
+      NotificationCenter.default.post(name: .listeningReportsChanged, object: nil)
+    }
+    self.sounds = sounds
+    let vibe = VibeQueue(
+      playerStatus: playerData,
+      queueHandler: queueHandler,
+      sounds: sounds,
+      store: VibeSessionStore(folder: listeningFolder),
+      isOnCB: { [weak suggestions] in suggestions?.isOn ?? false },
+      isSuggestionCB: { [weak suggestions] in suggestions?.isSuggestion($0) ?? false },
+      isFixedCB: { [weak suggestions] in suggestions?.isChosen($0) ?? false }
+    )
     let favorites = FavoriteUploader(
       library: storage.main.library,
       defaults: .standard,
@@ -226,7 +244,11 @@ public class AmperKit {
     reporter.onAccepted = { [weak suggestions] info in
       suggestions?.refresh(for: library.getAccount(info: info), isForced: true)
     }
-    reporter.onReset = { [weak suggestions] in suggestions?.resetPool(for: $0) }
+    reporter.onReset = { [weak suggestions, weak vibe] in
+      suggestions?.resetPool(for: $0)
+      sounds.reset($0)
+      vibe?.forget($0)
+    }
     curPlayer.autoplayFiller = AutoplayQueueFiller(source: songSource) { [weak suggestions] in
       suggestions?.withoutSuggestions($0).compactMap { $0.asSong } ?? $0
     }
@@ -254,7 +276,8 @@ public class AmperKit {
       userStatistics: userStatistics,
       suggestions: suggestions,
       reporter: reporter,
-      favorites: favorites
+      favorites: favorites,
+      vibe: vibe
     )
     startListeningReports()
 
@@ -304,6 +327,26 @@ public class AmperKit {
   public func sendListeningReports() {
     player.reporter?.sendNow(for: storage.settings.accounts.allAccounts)
     player.reactions?.sendFavorites()
+    refreshSounds()
+  }
+
+  /// How the songs sound, for a Magic Shuffle that follows the vibe
+  @MainActor
+  private var sounds: SoundsStore?
+
+  /// Asks the service at most once every few hours
+  @MainActor
+  public func refreshSounds() {
+    guard let sounds else { return }
+    for info in storage.settings.accounts.allAccounts {
+      Task { await sounds.refresh(for: info) }
+    }
+  }
+
+  /// Nil if there are none
+  @MainActor
+  public func getSoundCount(for info: AccountInfo) -> Int? {
+    sounds?.getSounds(for: info)?.count
   }
 
   @MainActor

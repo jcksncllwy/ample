@@ -26,6 +26,13 @@ import os.log
 import SwiftUI
 import UIKit
 
+extension UITableView {
+  /// A row that moves now would be another one than the user is about to use
+  var isTouchedOrMoving: Bool {
+    isDragging || isDecelerating || hasActiveDrag || hasActiveDrop
+  }
+}
+
 extension MarqueeLabel {
   func applyAmperfyStyle() {
     if trailingBuffer != 30.0 {

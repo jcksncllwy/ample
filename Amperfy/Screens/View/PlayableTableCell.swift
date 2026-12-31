@@ -507,11 +507,12 @@ class PlayableTableCell: BasicTableCell {
     guard let playable = playable else { return }
     if let playerIndex = playerIndexCb?(self) {
       appDelegate.player.play(playerIndex: playerIndex)
-    } else if let context = playContextCb?(self),
+    } else if var context = playContextCb?(self),
               playable.isCached || appDelegate.storage.settings.user.isOnlineMode {
       animateActivation()
       hideSearchBarKeyboardInRootView()
       Haptics.success.vibrate(isHapticsEnabled: appDelegate.storage.settings.user.isHapticsEnabled)
+      context.isSongTapped = true
       appDelegate.player.play(context: context)
     }
   }

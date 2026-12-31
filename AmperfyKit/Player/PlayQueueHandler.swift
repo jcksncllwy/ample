@@ -281,6 +281,13 @@ public class PlayQueueHandler {
     return activeQueue.reorder(from: currentIndex + 1, order: order)
   }
 
+  /// The same for all songs that have been played, before a repeated queue starts again
+  @discardableResult
+  func reorderPrevious(_ order: [Int]) -> Bool {
+    guard order.count == prevQueueCount else { return false }
+    return activeQueue.reorder(from: 0, order: order + Array(order.count ..< activeQueue.songCount))
+  }
+
   func insertUserQueue(playables: [AbstractPlayable]) {
     playerQueues.insertUserQueue(playables: playables)
     if playerQueues.contextQueue.songCount == 0 {

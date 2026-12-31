@@ -80,6 +80,7 @@ public final class SongReactions {
 
   private let reporter: ListeningReporter
   private let suggestions: QueueSuggestions?
+  private let vibe: VibeQueue?
   private let favorites: FavoriteUploader
   /// Brings the reporter up to date before a position is needed
   private let updateReporterCB: () -> ()
@@ -98,12 +99,14 @@ public final class SongReactions {
   init(
     reporter: ListeningReporter,
     suggestions: QueueSuggestions?,
+    vibe: VibeQueue? = nil,
     favorites: FavoriteUploader,
     updateReporterCB: @escaping () -> (),
     skipCB: @escaping () -> ()
   ) {
     self.reporter = reporter
     self.suggestions = suggestions
+    self.vibe = vibe
     self.favorites = favorites
     self.updateReporterCB = updateReporterCB
     self.skipCB = skipCB
@@ -212,7 +215,10 @@ public final class SongReactions {
       likesOfPlay[play] = likes
     }
     suggestions?.addLikes(1, for: song)
-    if !isContinued { suggestions?.didDecide(.liked, for: song) }
+    if !isContinued {
+      suggestions?.didDecide(.liked, for: song)
+      say(.liked, burst.reaction)
+    }
     if !song.isFavorite { favorites.set(true, for: song) }
     startTimer()
     return burst.reaction
@@ -274,7 +280,10 @@ public final class SongReactions {
     )
     reaction.oldLikes = oldLikes
     reaction.oldDecision = oldDecision ?? nil
-    if let play = target.play { likesOfPlay[play] = nil }
+    if let play = target.play {
+      likesOfPlay[play]?.forEach { vibe?.takeBack(statement: $0.id.uuidString) }
+      likesOfPlay[play] = nil
+    }
     favorites.set(false, for: song)
     return reaction
   }
@@ -324,6 +333,7 @@ public final class SongReactions {
 
     var reaction = burst.reaction
     reaction.oldDecision = suggestions?.didDecide(.disliked, for: song) ?? nil
+    say(.disliked, reaction)
     if isSuggested {
       reaction.removal = suggestions?.reject(song, end: .disliked)
     } else if target.play != nil, target.play == reporter.current?.id {
@@ -338,16 +348,18 @@ public final class SongReactions {
     let target = getTarget(for: song)
     let id = record(.notForMe, target: target, account: account)
     let oldDecision = suggestions.didDecide(.notForMe, for: song)
-    return Reaction(
+    var reaction = Reaction(
       kind: .notForMe,
       song: song,
       wasFavorite: song.isFavorite,
       wasSuggested: true,
       events: [id],
       play: target.play,
-      removal: suggestions.reject(song, isNotifying: isNotifying),
       oldDecision: oldDecision
     )
+    say(.disliked, reaction)
+    reaction.removal = suggestions.reject(song, isNotifying: isNotifying)
+    return reaction
   }
 
   /// "Keep": no suggestion anymore, but no favorite either
@@ -412,6 +424,9 @@ public final class SongReactions {
       event.of = id
       reporter.record(event, for: account)
     }
+    // before the song gets its old place back
+    vibe?.takeBack(statement: reaction.id.uuidString)
+    if [.like, .dislike, .notForMe].contains(reaction.kind) { vibe?.didOpinionChange() }
     switch reaction.kind {
     case .like:
       suggestions?.addLikes(-count, for: song)
@@ -435,6 +450,13 @@ public final class SongReactions {
   }
 
   // MARK: Helper
+
+  /// What the queue learns from it. After a thumbs down it follows with the next song.
+  private func say(_ opinion: VibeSession.Opinion, _ reaction: Reaction) {
+    guard let vibe, let play = reaction.play else { return }
+    vibe.add(opinion, statement: reaction.id.uuidString, play: play)
+    if opinion == .liked || play != reporter.current?.id { vibe.didOpinionChange() }
+  }
 
   private func record(
     _ type: ListeningEvent.Kind,

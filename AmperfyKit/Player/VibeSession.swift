@@ -63,6 +63,10 @@ struct VibeSession: Codable, Equatable {
   /// Played before those
   private(set) var olderCount = 0
   private var turns = [String: Int]()
+  /// Songs the user has moved within the queue: they stay where they are
+  private(set) var moved = Set<String>()
+  /// The upcoming songs are not in the order of their turns anymore
+  var isSteered = false
 
   var playCount: Int { olderCount + plays.count }
 
@@ -80,6 +84,8 @@ struct VibeSession: Codable, Equatable {
   /// The songs still to come have just been shuffled: each gets the number of its place
   mutating func setTurns(upcoming keys: [String]) {
     turns.removeAll()
+    moved.removeAll()
+    isSteered = false
     addTurns(upcoming: keys)
   }
 
@@ -108,6 +114,8 @@ struct VibeSession: Codable, Equatable {
     var generator = SystemRandomNumberGenerator()
     startNextRound(upcoming: keys, using: &generator)
   }
+
+  mutating func didMove(_ key: String) { moved.insert(key) }
 
   // MARK: Plays
 
@@ -167,6 +175,7 @@ struct VibeSession: Codable, Equatable {
     let prefix = Self.getKey(account: info, id: "")
     plays.removeAll { $0.key.hasPrefix(prefix) }
     turns = turns.filter { !$0.key.hasPrefix(prefix) }
+    moved = moved.filter { !$0.hasPrefix(prefix) }
   }
 }
 

@@ -233,9 +233,12 @@ class ListeningPlayerTestCase: XCTestCase {
       userStatistics: userStatistics,
       suggestions: suggestions,
       reporter: reporter,
-      favorites: favoriteUploader
+      favorites: favoriteUploader,
+      vibe: createVibe()
     )
   }
+
+  func createVibe() -> VibeQueue? { nil }
 
   func createSource() -> SuggestionSource {
     PlaylistSuggestionSource(

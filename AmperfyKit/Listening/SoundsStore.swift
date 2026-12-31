@@ -80,6 +80,9 @@ final class SoundsStore {
 
   // MARK: Saved sounds
 
+  /// Without an address, nothing is asked and nothing written down
+  func isOn(for info: AccountInfo) -> Bool { getReportsCB(info).isOn }
+
   /// Nil without an address, without saved sounds, or if they are not loaded yet
   func getSounds(for info: AccountInfo) -> SongSounds? {
     guard getReportsCB(info).isOn else { return nil }
