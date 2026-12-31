@@ -18,6 +18,7 @@
 
 import CoreData
 import Foundation
+import os.log
 
 // MARK: - VibeQueue
 
@@ -33,6 +34,7 @@ final class VibeQueue {
     let title: String
   }
 
+  private let log = OSLog(subsystem: "Amperfy", category: "VibeQueue")
   private let playerStatus: PlayerStatusPersistent
   private let queueHandler: PlayQueueHandler
   private let sounds: SoundsStore
@@ -266,10 +268,24 @@ final class VibeQueue {
   func steer(keep: Int = 0) -> Bool {
     guard isSteering, let account, let sounds = sounds.getSounds(for: account)
     else { return false }
+    let clock = ContinuousClock()
+    let start = clock.now
+    var choosing = Duration.zero
+    var songCount = 0
     let isChanged = change(account: account) { upcoming, rest in
-      self.getOrder(of: upcoming, rest: rest, keep: keep, sounds: sounds, account: account)
+      songCount = upcoming.count + rest.count
+      let chooseStart = clock.now
+      defer { choosing += clock.now - chooseStart }
+      return self.getOrder(
+        of: upcoming, rest: rest, keep: keep, sounds: sounds, account: account
+      )
     }
     if isChanged { store.update { $0.isSteered = true } }
+    // numbers only: what is played stays out of the system log
+    os_log(
+      "Reordered in %d ms, %d of them to choose from %d songs", log: log, type: .default,
+      Int((clock.now - start) / .milliseconds(1)), Int(choosing / .milliseconds(1)), songCount
+    )
     return isChanged
   }
 
@@ -280,6 +296,7 @@ final class VibeQueue {
     else { return false }
     store.update { $0.isSteered = false }
     return change(account: account) { upcoming, rest in
+      self.addTurns(upcoming)
       let places = self.getFreePlaces(in: upcoming).filter { $0 >= keep }
       let sources = places + rest.indices.map { upcoming.count + $0 }
       let turns = places.map { self.getTurn(of: upcoming[$0].info.key, upcoming[$0].playable) } +
@@ -354,6 +371,12 @@ final class VibeQueue {
     return song
   }
 
+  /// Songs can have come into the queue since the last time, from autoplay for example
+  private func addTurns(_ upcoming: [(playable: AbstractPlayable, info: Info)]) {
+    let keys = upcoming.map { $0.info.key }
+    store.update { $0.addTurns(upcoming: keys) { list.getIndex(of: $0) != nil } }
+  }
+
   /// Offline, songs that are not downloaded come last. They return to the list if that has others.
   private func getTurn(of key: String, _ playable: AbstractPlayable) -> Int {
     let turn = getTurn(of: key) ?? 0
@@ -370,8 +393,7 @@ final class VibeQueue {
     sounds: SongSounds, account: AccountInfo
   )
     -> [Int]? {
-    let keys = upcoming.map { $0.info.key }
-    store.update { $0.addTurns(upcoming: keys) { list.getIndex(of: $0) != nil } }
+    addTurns(upcoming)
     let session = store.session
     let prefix = VibeSession.getKey(account: account, id: "")
     let tag = "\(prefix)\(sounds.set)\(sounds.count)"

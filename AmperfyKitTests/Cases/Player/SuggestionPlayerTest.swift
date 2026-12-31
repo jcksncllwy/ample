@@ -670,7 +670,8 @@ class SuggestionPlayerTest: XCTestCase {
     let count = upcomingSuggestions.count
     for _ in 0 ..< 3 { player.playNext() }
     XCTAssertFalse(allIds.contains(song.id))
-    XCTAssertLessThanOrEqual(upcomingSuggestions.count, count + 1)
+    // four more places in sight, with room for two
+    XCTAssertLessThanOrEqual(upcomingSuggestions.count, count + 2)
     // not again today
     startWithSuggestions()
     XCTAssertFalse(allIds.contains(song.id))

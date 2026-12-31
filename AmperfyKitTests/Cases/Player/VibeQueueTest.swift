@@ -304,6 +304,23 @@ final class VibeQueueTest: VibeTestCase {
     XCTAssertEqual(activeIds, ordered, "no shuffle")
   }
 
+  /// Autoplay appends songs, and then the sparkle goes off before anything is steered again
+  func testMagicOff_AppendedSongsStayBehind() async {
+    let songs = createGroups(["a", "b", "c"], 20)
+    let extra = createGroups(["x"], 3)
+    await load(songs)
+    startShuffled(songs)
+    let shuffled = activeIds
+    skip()
+    skip()
+    player.appendContextQueue(playables: extra)
+    let appended = Array(upcoming.suffix(3))
+    XCTAssertEqual(Set(appended), Set(extra.map { $0.id }))
+    let played = Set(activeIds.dropLast(upcoming.count))
+    XCTAssertTrue(vibe.sortByTurn())
+    XCTAssertEqual(upcoming, shuffled.filter { !played.contains($0) } + appended)
+  }
+
   // MARK: Everything at random
 
   /// Whatever happens: no song is lost or doubled, and the playing song stays the same
