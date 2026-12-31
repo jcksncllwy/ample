@@ -134,6 +134,17 @@ final class VibePlayerTest: VibeTestCase {
     XCTAssertEqual(hows, [.chosen])
   }
 
+  /// Who picks a song wants its sound now
+  func testTappedSong_LeadsToItsGroup_FromTheNextOneOn() async {
+    await startMagic()
+    await next()
+    let index = upcoming.firstIndex { !$0.hasPrefix("s") && $0.prefix(1) != currentId.prefix(1) }!
+    player.play(playerIndex: PlayerIndex(queueType: .next, index: index))
+    await waitForStart()
+    let songs = groups(upcomingSongs.prefix(8))
+    XCTAssertGreaterThanOrEqual(songs.count { String($0) == currentGroup }, 6, songs)
+  }
+
   func testSongQueuedByHand_ComesFirst() async {
     await startMagic()
     player.insertUserQueue(playables: [songs[0]])
@@ -212,6 +223,17 @@ final class VibePlayerTest: VibeTestCase {
     XCTAssertEqual(currentId, next)
   }
 
+  /// The first song after a start has no finished one before it
+  func testNextWithAPreloadedSong_StartsAtOnce() async {
+    await startMagic()
+    listen(195)
+    await waitUntil("preloaded") { backendPlayer.nextPreloadedPlayable != nil }
+    let preloaded = upcoming[0]
+    await next()
+    XCTAssertEqual(currentId, preloaded, "late in the song, this is no skip")
+    XCTAssertEqual(stream.mockElapsedTime, 0, "the old song would play on")
+  }
+
   // MARK: Repeat
 
   func testRepeatOne_StaysAtTheSong() async {
@@ -240,6 +262,27 @@ final class VibePlayerTest: VibeTestCase {
         Set(activeIds.filter { !$0.hasPrefix("s") }), Set(songs.map { $0.id }), "\(isNextPressed)"
       )
       XCTAssertGreaterThanOrEqual(upcomingSongs.count, 10)
+      check()
+    }
+  }
+
+  /// The first song of the next round waits in the stream already
+  func testThumbsDownBeforeTheNextRound_LeadsToAnotherSound() async {
+    // In a short list, no song coming again so soon is more important than another sound
+    let songs = Array(groupSongs.prefix(30) + groupSongs.suffix(30))
+    for _ in 0 ..< 5 {
+      await startMagic(songs)
+      suggestions.setOn(true)
+      player.setRepeatMode(.all)
+      while !upcoming.isEmpty { await next() }
+      guard currentGroup != "s" else { continue }
+      let last = currentGroup
+      listen(195)
+      await waitUntil("preloaded") { backendPlayer.nextPreloadedPlayable != nil }
+      _ = player.reactions!.tapDislike(player.reactions!.getTarget()!)
+      await waitForStart()
+      XCTAssertNotEqual(currentGroup, last)
+      XCTAssertEqual(upcomingSongs.count, songs.count - 1)
       check()
     }
   }

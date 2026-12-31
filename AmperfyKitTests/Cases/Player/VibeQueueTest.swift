@@ -38,6 +38,7 @@ class VibeTestCase: ListeningPlayerTestCase {
 
   var vibe: VibeQueue!
   var sounds: SoundsStore!
+  var isListOnline = true
   var generator = TestGenerator(state: 1)
 
   func createVibe(
@@ -57,9 +58,13 @@ class VibeTestCase: ListeningPlayerTestCase {
       queueHandler: queue,
       sounds: sounds,
       store: VibeSessionStore(folder: listeningFolder),
+      list: VibeList(folder: listeningFolder, loadCB: storage.loadVibeListSongs),
       isOnCB: isOnCB,
       isSuggestionCB: isSuggestionCB,
-      isFixedCB: isFixedCB
+      isFixedCB: isFixedCB,
+      isOnlineCB: { [unowned self] in isListOnline },
+      isAllowedCB: { [unowned self] in !suggestions.withoutSuggestions([$0]).isEmpty },
+      getKeptOutIdsCB: { [unowned self] in suggestions.getKeptOutIds(for: $0) }
     )
   }
 
@@ -77,6 +82,8 @@ class VibeTestCase: ListeningPlayerTestCase {
         artist.name = "Artist \(name)\(index / perArtist)"
         song.artist = artist
         song.remoteDuration = 200
+        // without a size it isn't available to the user
+        song.size = 1000
         return song
       }
     }
@@ -202,24 +209,30 @@ final class VibeQueueTest: VibeTestCase {
     XCTAssertNotEqual(currentGroup, "b")
   }
 
-  /// Only the song right after a skip is sure to sound different. How soon the others follow is up
-  /// to `VibeRules.push`.
-  func testSongAfterASkip_SoundsDifferent_EvenInASettledVibe() async {
+  /// One skip is mild, two in a row leave the vibe
+  func testTwoSkipsInARow_LeaveTheVibe() async {
     let songs = createGroups(["a", "b", "c"], 60)
     await load(songs)
     startShuffled(songs)
-    for _ in 0 ..< 2 {
+    for _ in 0 ..< 3 {
       while currentGroup != "b" { skip() }
       finish()
     }
-    print("VIBE two of b finished:   \(currentGroup) | \(groups(upcoming.prefix(20)))")
-    var count = 0
-    while count < 2 {
-      if currentGroup == "b" { count += 1 }
-      skip()
-      print("VIBE skipped, \(count) of b:    \(currentGroup) | \(groups(upcoming.prefix(20)))")
-    }
+    while currentGroup != "b" { end(.other, heard: 1); player.playNext(); didStart() }
+    print("VIBE three of b finished: \(currentGroup) | \(groups(upcoming.prefix(20)))")
+    skip()
+    print("VIBE one skip:            \(currentGroup) | \(groups(upcoming.prefix(20)))")
     XCTAssertNotEqual(currentGroup, "b")
+    XCTAssertGreaterThan(groups(upcoming.prefix(20)).count { $0 == "b" }, 10)
+    let second = currentGroup
+    skip()
+    print("VIBE two skips:           \(currentGroup) | \(groups(upcoming.prefix(20)))")
+    // neither the old vibe nor what was skipped after it
+    let others = Set(["a", "b", "c"]).subtracting(["b", second])
+    XCTAssertTrue(others.contains(currentGroup))
+    XCTAssertEqual(Set(groups(upcoming.prefix(15)).map { String($0) }), others)
+    finish()
+    print("VIBE one finished:        \(currentGroup) | \(groups(upcoming.prefix(20)))")
   }
 
   func testLike_CountsAtOnce() async {
@@ -316,6 +329,11 @@ final class VibeQueueTest: VibeTestCase {
     }
   }
 
+  private func check(_ note: String) {
+    XCTAssertEqual(activeIds.sorted(), inactiveIds.sorted(), note)
+    XCTAssertEqual(Set(activeIds).count, activeIds.count, note)
+  }
+
   func testRandomSequences() async {
     let songs = createGroups(["a", "b", "c"], 20)
     let suggestions = createGroups(["s"], 8)
@@ -329,14 +347,6 @@ final class VibeQueueTest: VibeTestCase {
       var unusedSuggestions = suggestions.shuffled(using: &generator)
       var unusedExtra = extra.shuffled(using: &generator)
       var log = [String]()
-      func check(line: UInt = #line) {
-        XCTAssertEqual(
-          activeIds.sorted(), inactiveIds.sorted(), "\(round) \(log)", line: line
-        )
-        XCTAssertEqual(
-          Set(activeIds).count, activeIds.count, "\(round) \(log)", line: line
-        )
-      }
       for _ in 0 ..< 15 {
         let action = Int.random(in: 0 ..< 10, using: &generator)
         log.append("\(action)")
@@ -386,7 +396,7 @@ final class VibeQueueTest: VibeTestCase {
             if !isOn { vibe.sortByTurn() }
           }
         }
-        check()
+        check("\(round) \(log)")
       }
       // songs start a moment later: not after the database is gone
       await waitForStart()

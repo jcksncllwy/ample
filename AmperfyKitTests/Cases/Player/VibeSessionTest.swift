@@ -172,7 +172,8 @@ final class VibeSessionTest: XCTestCase {
       session = VibeSession()
       session.setTurns(upcoming: keys)
       for (index, key) in keys.enumerated() { start("\(index)", key: key) }
-      session.startNextRound(upcoming: keys)
+      var system = SystemRandomNumberGenerator()
+      session.startNextRound(upcoming: keys, using: &system)
       // all are still to come, none twice
       let turns = keys.compactMap { session.getTurn(of: $0) }
       XCTAssertEqual(turns.sorted(), Array(count ..< 2 * count))

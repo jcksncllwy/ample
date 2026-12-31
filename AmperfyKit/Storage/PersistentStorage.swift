@@ -273,3 +273,16 @@ extension NSPersistentContainer {
       .mergePolicy = NSMergePolicy(merge: .mergeByPropertyObjectTrumpMergePolicyType)
   }
 }
+
+// MARK: - Whole list of a Magic Shuffle
+
+extension PersistentStorage {
+  /// Read in the background
+  @MainActor
+  func loadVibeListSongs(_ info: AccountInfo, _ request: VibeListRequest) async -> [VibeListSong] {
+    let songs = try? await async.performAndGet { companion in
+      companion.library.getVibeListSongs(for: companion.library.getAccount(info: info), request)
+    }
+    return songs ?? []
+  }
+}

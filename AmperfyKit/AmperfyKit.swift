@@ -198,15 +198,16 @@ public class AmperKit {
         try await self?.getMeta(info).librarySyncer.searchSongs(searchText: text)
       }
     )
+    let isSongPlayableCB = { (song: Song) in
+      songSource.isPlayable(song: song) && (song.isCached || isOnlineCB())
+    }
     let suggestions = QueueSuggestions(
       library: storage.main.library,
       playerStatus: playerData,
       queueHandler: queueHandler,
       source: SelectedSuggestionSource(pool: poolSource, playlist: playlistSource),
       isOnlineCB: isOnlineCB,
-      isPlayableCB: {
-        songSource.isPlayable(song: $0) && ($0.isCached || isOnlineCB())
-      },
+      isPlayableCB: isSongPlayableCB,
       sendRatingCB: { [weak self] song, rating in
         guard let self, let account = song.account else { throw BackendError.noCredentials }
         try await getMeta(account.info).librarySyncer.setRating(song: song, rating: rating)
@@ -226,10 +227,17 @@ public class AmperKit {
       queueHandler: queueHandler,
       sounds: sounds,
       store: VibeSessionStore(folder: listeningFolder),
+      list: VibeList(folder: listeningFolder, loadCB: storage.loadVibeListSongs),
       isOnCB: { [weak suggestions] in suggestions?.isOn ?? false },
       isSuggestionCB: { [weak suggestions] in suggestions?.isSuggestion($0) ?? false },
-      isFixedCB: { [weak suggestions] in suggestions?.isChosen($0) ?? false }
+      isFixedCB: { [weak suggestions] in suggestions?.isChosen($0) ?? false },
+      isOnlineCB: isOnlineCB,
+      isAllowedCB: { [weak suggestions] in
+        isSongPlayableCB($0) && suggestions?.withoutSuggestions([$0]).isEmpty == false
+      },
+      getKeptOutIdsCB: { [weak suggestions] in suggestions?.getKeptOutIds(for: $0) ?? [] }
     )
+    vibe.open(accounts: storage.settings.accounts.allAccounts)
     let favorites = FavoriteUploader(
       library: storage.main.library,
       defaults: .standard,

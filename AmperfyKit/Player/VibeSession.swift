@@ -82,16 +82,21 @@ struct VibeSession: Codable, Equatable {
   func getTurn(of key: String) -> Int? { turns[key] }
 
   /// The songs still to come have just been shuffled: each gets the number of its place
-  mutating func setTurns(upcoming keys: [String]) {
+  mutating func setTurns(
+    upcoming keys: [String], isKnownCB: (String) -> Bool = { _ in false }
+  ) {
     turns.removeAll()
     moved.removeAll()
     isSteered = false
-    addTurns(upcoming: keys)
+    addTurns(upcoming: keys, isKnownCB: isKnownCB)
   }
 
   /// Songs that came into the queue later get the number of their place too. The others keep theirs.
-  mutating func addTurns(upcoming keys: [String]) {
-    for (index, key) in keys.enumerated() where turns[key] == nil {
+  /// `isKnownCB`: the turn is saved elsewhere
+  mutating func addTurns(
+    upcoming keys: [String], isKnownCB: (String) -> Bool = { _ in false }
+  ) {
+    for (index, key) in keys.enumerated() where turns[key] == nil && !isKnownCB(key) {
       turns[key] = playCount + index
     }
   }
@@ -101,18 +106,20 @@ struct VibeSession: Codable, Equatable {
   mutating func startNextRound(
     upcoming keys: [String], using generator: inout some RandomNumberGenerator
   ) {
+    setTurns(upcoming: getNextRound(of: keys, using: &generator))
+  }
+
+  func getNextRound(
+    of keys: [String], using generator: inout some RandomNumberGenerator
+  )
+    -> [String] {
     let recentCount = min(VibeRules.copyWithin, keys.count / 2)
     let recent = Set(plays.suffix(recentCount).map { $0.key })
     let others = keys.filter { !recent.contains($0) }.shuffled(using: &generator)
     // anywhere in the second half
     let start = others.prefix(keys.count / 2)
     let rest = others.dropFirst(start.count) + keys.filter { recent.contains($0) }
-    setTurns(upcoming: start + rest.shuffled(using: &generator))
-  }
-
-  mutating func startNextRound(upcoming keys: [String]) {
-    var generator = SystemRandomNumberGenerator()
-    startNextRound(upcoming: keys, using: &generator)
+    return start + rest.shuffled(using: &generator)
   }
 
   mutating func didMove(_ key: String) { moved.insert(key) }

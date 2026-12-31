@@ -54,7 +54,8 @@ extension AppDelegate {
     }
     startMagicShuffle(context: PlayContext(
       name: "Favorite Songs",
-      playables: songs[randomPick: player.maxSongsToAddOnce]
+      songs: songs.compactMap { $0.managedObject as? SongMO },
+      maxCount: player.maxSongsToAddOnce
     ))
   }
 

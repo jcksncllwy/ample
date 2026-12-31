@@ -37,12 +37,21 @@ final class VibeQueue {
   private let queueHandler: PlayQueueHandler
   private let sounds: SoundsStore
   private let store: VibeSessionStore
+  /// Behind the queue, if that has room for a part of it only
+  let list: VibeList
   /// Only Magic Shuffle follows the vibe
   private let isOnCB: () -> Bool
   private let isSuggestionCB: (AbstractPlayable) -> Bool
   /// The user has put the song into its place
   private let isFixedCB: (AbstractPlayable) -> Bool
+  private let isOnlineCB: () -> Bool
+  /// Also whether shuffles leave the song out
+  private let isAllowedCB: (Song) -> Bool
+  private let getKeptOutIdsCB: (AccountInfo) -> Set<String>
   private var infos = [NSManagedObjectID: Info]()
+  /// Unpacking them again and again takes time
+  private var vectors = [String: [Double]?]()
+  private var vectorsTag = ""
   /// A song that has to stay the next one
   var getPreloadedCB: (() -> AbstractPlayable?)?
   /// Rows must not move under a finger
@@ -57,17 +66,25 @@ final class VibeQueue {
     queueHandler: PlayQueueHandler,
     sounds: SoundsStore,
     store: VibeSessionStore,
+    list: VibeList,
     isOnCB: @escaping () -> Bool,
     isSuggestionCB: @escaping (AbstractPlayable) -> Bool,
-    isFixedCB: @escaping (AbstractPlayable) -> Bool
+    isFixedCB: @escaping (AbstractPlayable) -> Bool,
+    isOnlineCB: @escaping () -> Bool,
+    isAllowedCB: @escaping (Song) -> Bool,
+    getKeptOutIdsCB: @escaping (AccountInfo) -> Set<String>
   ) {
     self.playerStatus = playerStatus
     self.queueHandler = queueHandler
     self.sounds = sounds
     self.store = store
+    self.list = list
     self.isOnCB = isOnCB
     self.isSuggestionCB = isSuggestionCB
     self.isFixedCB = isFixedCB
+    self.isOnlineCB = isOnlineCB
+    self.isAllowedCB = isAllowedCB
+    self.getKeptOutIdsCB = getKeptOutIdsCB
   }
 
   private var account: AccountInfo? { queueHandler.currentMusicItem?.account?.info }
@@ -79,15 +96,48 @@ final class VibeQueue {
 
   func startNewQueue() {
     infos.removeAll()
+    list.clear()
     store.startNewQueue()
+  }
+
+  /// The queue has got a random part of these songs. In a plain shuffle it stays with that, but the
+  /// user can switch to Magic Shuffle later.
+  func setWholeList(_ objectIDs: [NSManagedObjectID]) {
+    guard isRecording, let account, objectIDs.count > queueHandler.contextCount else { return }
+    list.start(
+      objectIDs, account: account,
+      getTurnCB: { [weak self] in self?.session.getTurn(of: $0) },
+      getKeptOutIdsCB: { [weak self] in self?.getKeptOutIdsCB(account) ?? [] },
+      onLoaded: { [weak self] in self?.fillUp() }
+    )
+  }
+
+  /// After a start of the app
+  func open(accounts: [AccountInfo]) {
+    list.open(accounts: accounts) { [weak self] in self?.fillUp() }
+  }
+
+  /// The user has taken a song out: it doesn't come back in this queue
+  func didRemove(_ playable: AbstractPlayable) { setExcluded(true, playable) }
+  func didRestore(_ playable: AbstractPlayable) { setExcluded(false, playable) }
+
+  private func setExcluded(_ isExcluded: Bool, _ playable: AbstractPlayable) {
+    guard let index = list.getIndex(of: getInfo(playable).key) else { return }
+    list.setExcluded(isExcluded, at: index)
   }
 
   /// Every song gets its turn
   func didShuffle() {
     guard isRecording else { return }
-    let keys = getUpcoming().map { $0.info.key }
-    store.update { $0.setTurns(upcoming: keys) }
+    setTurns(getUpcoming().map { $0.info.key })
   }
+
+  private func setTurns(_ keys: [String]) {
+    list.setTurns(keys, from: session.playCount)
+    store.update { $0.setTurns(upcoming: keys) { list.getIndex(of: $0) != nil } }
+  }
+
+  private func getTurn(of key: String) -> Int? { list.getTurn(of: key) ?? session.getTurn(of: key) }
 
   /// The user has moved a song within the queue
   func didMove(_ playable: AbstractPlayable) {
@@ -97,6 +147,7 @@ final class VibeQueue {
 
   func forget(_ account: AccountInfo) {
     infos.removeAll()
+    list.clear()
     store.update { $0.removeAccount(account) }
   }
 
@@ -145,10 +196,14 @@ final class VibeQueue {
 
   /// Returns whether the order has changed
   func didStartSong() -> Bool {
-    guard !isTouched, let last = session.plays.last else { return false }
+    // at the end only
+    let isFilledUp = fillUp()
+    guard !isTouched, let last = session.plays.last else { return isFilledUp }
+    // who picks a song wants its sound now, not after three songs of the old vibe
+    if last.how == .chosen { return steer(keep: preloadedCount) || isFilledUp }
     let before = session.plays.dropLast().last?.how
-    guard before == .finished || before == .liked || last.how == .chosen else { return false }
-    return steer(keep: VibeRules.keptAfterFinished)
+    guard before == .finished || before == .liked else { return isFilledUp }
+    return steer(keep: VibeRules.keptAfterFinished) || isFilledUp
   }
 
   /// A like, a thumbs down or an Undo
@@ -158,17 +213,34 @@ final class VibeQueue {
   }
 
   func didSwitch(on isOn: Bool) {
-    if isOn { steer(keep: preloadedCount) } else { sortByTurn(keep: preloadedCount) }
+    if isOn {
+      fillUp()
+      steer(keep: preloadedCount)
+    } else {
+      sortByTurn(keep: preloadedCount)
+    }
   }
 
   /// Call at the last song of a repeated queue. All others get new turns and are still to come.
   func startNextRound() {
+    guard isSteering, let account, sounds.getSounds(for: account) != nil else { return }
+    let current = queueHandler.isUserQueuePlaying ? nil : queueHandler.currentMusicItem
+    let songs = queueHandler.getAllPrevQueueItems() + [current].compactMap { $0 }
+    var generator = SystemRandomNumberGenerator()
+    setTurns(session.getNextRound(of: songs.map { getInfo($0).key }, using: &generator))
+    steerNextRound()
+  }
+
+  /// The next round has its order already, but the last song was skipped after that
+  func didSkipBeforeNextRound() {
+    guard session.plays.last?.how == .skipped else { return }
+    steerNextRound()
+  }
+
+  private func steerNextRound() {
     guard isSteering, let account, let sounds = sounds.getSounds(for: account) else { return }
     let previous = queueHandler.getAllPrevQueueItems().map { ($0, getInfo($0)) }
-    let current = queueHandler.isUserQueuePlaying ? nil : queueHandler.currentMusicItem
-    let keys = previous.map { $0.1.key } + [current].compactMap { $0 }.map { getInfo($0).key }
-    store.update { $0.startNextRound(upcoming: keys) }
-    guard let order = getOrder(of: previous, keep: 0, sounds: sounds, account: account)
+    guard let order = getOrder(of: previous, rest: [], keep: 0, sounds: sounds, account: account)
     else { return }
     queueHandler.reorderPrevious(order)
     store.update { $0.isSteered = true }
@@ -194,43 +266,152 @@ final class VibeQueue {
   func steer(keep: Int = 0) -> Bool {
     guard isSteering, let account, let sounds = sounds.getSounds(for: account)
     else { return false }
-    let upcoming = getUpcoming()
-    guard let order = getOrder(of: upcoming, keep: keep, sounds: sounds, account: account),
-          queueHandler.reorderUpcoming(order) else { return false }
-    store.update { $0.isSteered = true }
+    let isChanged = change(account: account) { upcoming, rest in
+      self.getOrder(of: upcoming, rest: rest, keep: keep, sounds: sounds, account: account)
+    }
+    if isChanged { store.update { $0.isSteered = true } }
+    return isChanged
+  }
+
+  /// Back to what the shuffle has given, for the time without steering
+  @discardableResult
+  func sortByTurn(keep: Int = 0) -> Bool {
+    guard session.isSteered, playerStatus.playerMode == .music, playerStatus.isShuffle, let account
+    else { return false }
+    store.update { $0.isSteered = false }
+    return change(account: account) { upcoming, rest in
+      let places = self.getFreePlaces(in: upcoming).filter { $0 >= keep }
+      let sources = places + rest.indices.map { upcoming.count + $0 }
+      let turns = places.map { self.getTurn(of: upcoming[$0].info.key, upcoming[$0].playable) } +
+        rest.map { self.list.getTurn(at: $0) }
+      let order = sources.indices.sorted { (turns[$0], $0) < (turns[$1], $1) }
+      return self.expand(order.map { sources[$0] }, places: places, count: upcoming.count)
+    }
+  }
+
+  /// As long as the list has more, the queue doesn't run out of songs
+  @discardableResult
+  private func fillUp() -> Bool {
+    guard isSteering, let account, sounds.getSounds(for: account) != nil, list.isLoaded,
+          queueHandler.nextQueueCount < VibeRules.atLeastQueued else { return false }
+    var songs = [Song]()
+    let rest = getRest(account).sorted { list.getTurn(at: $0) < list.getTurn(at: $1) }
+    for index in rest where songs.count < VibeRules.atLeastQueued {
+      if let song = getAllowedSong(at: index) { songs.append(song) }
+    }
+    guard !songs.isEmpty else { return false }
+    replaceUpcoming(queueHandler.getAllNextQueueItems() + songs)
     return true
+  }
+
+  /// `getOrderCB` gets the upcoming songs and those of the list that are not queued. For each new
+  /// place, it says which of all of them comes there. The rest goes back to the list.
+  private func change(
+    account: AccountInfo,
+    _ getOrderCB: (_ upcoming: [(playable: AbstractPlayable, info: Info)], _ rest: [Int]) -> [Int]?
+  )
+    -> Bool {
+    let upcoming = getUpcoming()
+    // Songs can have been deleted or rejected since the list was read. Then others are chosen.
+    for _ in 0 ..< 5 {
+      let rest = getRest(account)
+      guard let order = getOrderCB(upcoming, rest) else { return false }
+      guard order.contains(where: { $0 >= upcoming.count }) else {
+        return queueHandler.reorderUpcoming(order)
+      }
+      let playables: [AbstractPlayable?] = order.map {
+        $0 < upcoming.count ? upcoming[$0].playable : getAllowedSong(at: rest[$0 - upcoming.count])
+      }
+      guard !playables.contains(where: { $0 == nil }) else { continue }
+      replaceUpcoming(playables.compactMap { $0 })
+      return true
+    }
+    return false
+  }
+
+  private func replaceUpcoming(_ playables: [AbstractPlayable]) {
+    queueHandler.replaceUpcoming(playables) { list.getIndex(of: getInfo($0).key) }
+  }
+
+  private func getRest(_ account: AccountInfo) -> [Int] {
+    guard list.isLoaded else { return [] }
+    return list.getRest(
+      account: account, queued: queueHandler.contextObjectIDs, isOnline: isOnlineCB()
+    )
+  }
+
+  /// Nil for a song that can't come into the queue. Then the list doesn't offer it again.
+  private func getAllowedSong(at index: Int) -> Song? {
+    guard let objectID = list.getSong(at: index)?.objectID,
+          let song = queueHandler.getSong(objectID), song.isCached || isOnlineCB() else {
+      if isOnlineCB() { list.setExcluded(true, at: index) } else { list.setNotCached(at: index) }
+      return nil
+    }
+    guard isAllowedCB(song) else {
+      list.setExcluded(true, at: index)
+      return nil
+    }
+    return song
+  }
+
+  /// Offline, songs that are not downloaded come last. They return to the list if that has others.
+  private func getTurn(of key: String, _ playable: AbstractPlayable) -> Int {
+    let turn = getTurn(of: key) ?? 0
+    return isMissing(playable) ? turn + 1_000_000 : turn
+  }
+
+  private func isMissing(_ playable: AbstractPlayable) -> Bool {
+    list.isLoaded && !isOnlineCB() && !playable.isCached
   }
 
   /// Nil with sounds for too few songs
   private func getOrder(
-    of upcoming: [(playable: AbstractPlayable, info: Info)], keep: Int, sounds: SongSounds,
-    account: AccountInfo
+    of upcoming: [(playable: AbstractPlayable, info: Info)], rest: [Int], keep: Int,
+    sounds: SongSounds, account: AccountInfo
   )
     -> [Int]? {
     let keys = upcoming.map { $0.info.key }
-    store.update { $0.addTurns(upcoming: keys) }
+    store.update { $0.addTurns(upcoming: keys) { list.getIndex(of: $0) != nil } }
     let session = store.session
     let prefix = VibeSession.getKey(account: account, id: "")
+    let tag = "\(prefix)\(sounds.set)\(sounds.count)"
+    if tag != vectorsTag {
+      vectors.removeAll()
+      vectorsTag = tag
+    }
     func createSong(key: String, artists: Set<String>, title: String) -> VibeSong {
       // sounds of different services can't be compared
-      let id = key.hasPrefix(prefix) ? String(key.dropFirst(prefix.count)) : nil
-      return VibeSong(
-        id: key, artists: artists, title: title, vector: id.flatMap { sounds.getVector(of: $0) }
-      )
+      if vectors[key] == nil {
+        let isSameService = key.hasPrefix(prefix)
+        vectors[key] = .some(
+          isSameService ? sounds.getVector(of: String(key.dropFirst(prefix.count))) : nil
+        )
+      }
+      return VibeSong(id: key, artists: artists, title: title, vector: vectors[key] ?? nil)
     }
 
     let places = getFreePlaces(in: upcoming)
-    let queue = places.map { place in
-      let info = upcoming[place].info
+    var knownCount = 0
+    var queue = places.map { place in
+      let (playable, info) = upcoming[place]
+      var song = createSong(key: info.key, artists: info.artists, title: info.title)
+      if song.vector != nil { knownCount += 1 }
+      if isMissing(playable) {
+        song = VibeSong(id: song.id, artists: song.artists, title: song.title, vector: nil)
+      }
       return VibeSteering.Upcoming(
-        song: createSong(key: info.key, artists: info.artists, title: info.title),
-        turn: session.getTurn(of: info.key) ?? place,
-        isSuggested: isSuggestionCB(upcoming[place].playable)
+        song: song, turn: getTurn(of: info.key, playable), isSuggested: isSuggestionCB(playable)
       )
     }
-    let knownCount = queue.count { $0.song.vector != nil }
     guard !queue.isEmpty,
           Double(knownCount) >= VibeRules.leastKnownPart * Double(queue.count) else { return nil }
+    for index in rest {
+      guard let song = list.getSong(at: index) else { continue }
+      queue.append(VibeSteering.Upcoming(
+        song: createSong(key: prefix + song.id, artists: song.artists, title: song.title),
+        turn: list.getTurn(at: index), isSuggested: false
+      ))
+    }
     let order = VibeSteering.steer(
       queue: queue,
       played: session.plays.map {
@@ -240,20 +421,8 @@ final class VibeQueue {
       keep: places.count { $0 < keep },
       limits: sounds.limits
     )
-    return expand(order, places: places, count: upcoming.count)
-  }
-
-  /// Back to what the shuffle has given, for the time without steering
-  @discardableResult
-  func sortByTurn(keep: Int = 0) -> Bool {
-    guard session.isSteered, playerStatus.playerMode == .music, playerStatus.isShuffle
-    else { return false }
-    let upcoming = getUpcoming()
-    let places = getFreePlaces(in: upcoming).filter { $0 >= keep }
-    let turns = places.map { session.getTurn(of: upcoming[$0].info.key) ?? .max }
-    let order = places.indices.sorted { (turns[$0], $0) < (turns[$1], $1) }
-    store.update { $0.isSteered = false }
-    return queueHandler.reorderUpcoming(expand(order, places: places, count: upcoming.count))
+    let sources = places + rest.indices.map { upcoming.count + $0 }
+    return expand(order.map { sources[$0] }, places: places, count: upcoming.count)
   }
 
   /// What the user has put somewhere stays there
@@ -264,10 +433,10 @@ final class VibeQueue {
     }
   }
 
-  /// `order` is about the songs at `places` only. All others stay.
-  private func expand(_ order: [Int], places: [Int], count: Int) -> [Int] {
+  /// `sources` fill the `places`, as many as there are. All others stay.
+  private func expand(_ sources: [Int], places: [Int], count: Int) -> [Int] {
     var result = Array(0 ..< count)
-    for (place, index) in zip(places, order) { result[place] = places[index] }
+    for (place, source) in zip(places, sources) { result[place] = source }
     return result
   }
 

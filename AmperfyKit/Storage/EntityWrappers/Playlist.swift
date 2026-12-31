@@ -541,18 +541,56 @@ public class Playlist: Identifyable {
       isTaken[index] = true
     }
     let upcoming = items[start...]
+    setItems(order.map { upcoming[start + $0] }, from: start)
+    return true
+  }
+
+  /// Other songs from `start` on, as many as there are or more. Reuses the entries: deleting and
+  /// creating them takes much longer.
+  func replace(from start: Int, with playables: [AbstractPlayable]) {
+    guard start >= 0, start + playables.count >= managedObject.items.count else { return }
+    let missingCount = start + playables.count - managedObject.items.count
+    playables.suffix(missingCount).forEach {
+      createAndAppendPlaylistItem(for: $0)
+      updateDuration(byIncreasingDuration: $0.duration)
+    }
+    var unused = [NSManagedObjectID: [PlaylistItemMO]]()
+    managedObject.items[start...].reversed().forEach {
+      unused[$0.playable.objectID, default: []].append($0)
+    }
+    let found = playables.map { unused[$0.objectID]?.popLast() }
+    var others = unused.values.flatMap { $0 }
+    let newItems = zip(playables, found).compactMap { playable, item in
+      if let item { return item }
+      guard let item = others.popLast() else { return nil }
+      updateDuration(byReducingDuration: Int(item.playable.combinedDuration))
+      item.playable = playable.playableManagedObject
+      updateDuration(byIncreasingDuration: playable.duration)
+      return item
+    }
+    setItems(newItems, from: start)
+  }
+
+  func getSong(_ objectID: NSManagedObjectID) -> Song? {
+    guard let context = managedObject.managedObjectContext,
+          let song = try? context.existingObject(with: objectID) as? SongMO, !song.isDeleted
+    else { return nil }
+    return Song(managedObject: song)
+  }
+
+  private func setItems(_ sorted: [PlaylistItemMO], from start: Int) {
+    let items = managedObject.items
     // The numbers stay in their places and get other songs. So only the songs between the first
     // and the last change are written.
-    let numbers = upcoming.map { $0.order }
-    let sorted = order.map { upcoming[start + $0] }
+    let numbers = items[start...].map { $0.order }
     for (item, number) in zip(sorted, numbers) where item.order != number { item.order = number }
     // The Core Data setter expects NSOrderedSet, despite the Swift Array getter
     managedObject.setValue(
       NSOrderedSet(array: items[..<start] + sorted), forKey: #keyPath(PlaylistMO.items)
     )
     updateChangeDate()
+    if start < Self.artworkItemMaxLookCount { updateArtworkItems() }
     library.saveContext()
-    return true
   }
 
   public func updateChangeDate() {

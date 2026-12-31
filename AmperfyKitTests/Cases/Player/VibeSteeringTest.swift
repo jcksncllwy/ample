@@ -47,7 +47,7 @@ final class VibeSteeringTest: XCTestCase {
     let cases: [Case]
   }
 
-  private let limits = VibeLimits(unlike: 0.51, copy: 0.97)
+  private let limits = VibeLimits(unlike: 0.49, copy: 0.98)
 
   // MARK: Helper
 

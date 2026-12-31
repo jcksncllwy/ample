@@ -300,6 +300,11 @@ public final class QueueSuggestions {
     removeSuggestions(onlyUpcoming: false)
   }
 
+  /// Unless they are favorites
+  func getKeptOutIds(for info: AccountInfo) -> Set<String> {
+    source.getKeptOutIds(for: library.getAccount(info: info))
+  }
+
   private func createPlainShuffleFilter() -> (AbstractPlayable) -> Bool {
     var ids = [Account: Set<String>]()
     return { playable in
@@ -635,6 +640,7 @@ public final class QueueSuggestions {
     newState.removed[key] = Date()
     state = newState
     setRating(1, of: song)
+    vibe?.didRemove(song)
 
     if isMusic {
       if queueHandler.currentlyPlaying == song {
@@ -673,6 +679,7 @@ public final class QueueSuggestions {
     let song = removal.song
     guard song.managedObject.managedObjectContext != nil, !song.managedObject.isDeleted
     else { return }
+    vibe?.didRestore(song)
     let key = getKey(song)
     var newState = state
     newState.removed[key] = removal.oldTurn

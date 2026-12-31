@@ -1781,6 +1781,42 @@ public class LibraryStorage: PlayableFileCachable {
     return foundSongs.shuffled().map { Song(managedObject: $0) }
   }
 
+  /// Only the few things that are needed, so it is fast for large libraries
+  func getVibeListSongs(for account: Account, _ request: VibeListRequest) -> [VibeListSong] {
+    let objectIDKey = "objectID"
+    let objectID = NSExpressionDescription()
+    objectID.name = objectIDKey
+    objectID.expression = NSExpression.expressionForEvaluatedObject()
+    objectID.expressionResultType = .objectIDAttributeType
+    let artistKey = "\(#keyPath(SongMO.artist)).name"
+    let fetchRequest = NSFetchRequest<NSDictionary>(entityName: "Song")
+    fetchRequest.resultType = .dictionaryResultType
+    fetchRequest.propertiesToFetch = [
+      objectID, #keyPath(SongMO.id), #keyPath(SongMO.title), artistKey,
+      #keyPath(SongMO.isFavorite), #keyPath(SongMO.relFilePath),
+    ]
+    let members = switch request {
+    case let .objects(objectIDs): NSPredicate(format: "SELF IN %@", objectIDs)
+    case let .ids(ids): NSPredicate(format: "%K IN %@", #keyPath(SongMO.id), ids)
+    }
+    fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+      getFetchPredicate(forAccount: account),
+      SongMO.excludeServerDeleteUncachedSongsFetchPredicate,
+      members,
+    ])
+    return ((try? context.fetch(fetchRequest)) ?? []).compactMap { row in
+      guard let objectID = row[objectIDKey] as? NSManagedObjectID,
+            let id = row[#keyPath(SongMO.id)] as? String else { return nil }
+      return VibeListSong(
+        objectID: objectID, id: id,
+        artists: ArtistNames.split(row[artistKey] as? String ?? "Unknown Artist"),
+        title: row[#keyPath(SongMO.title)] as? String ?? "",
+        isFavorite: row[#keyPath(SongMO.isFavorite)] as? Bool ?? false,
+        isCached: row[#keyPath(SongMO.relFilePath)] != nil
+      )
+    }
+  }
+
   /// Fills songs that have not been read from the database yet with one request
   func loadSongsWithArtists(_ songs: [Song]) {
     let unloaded = songs.map { $0.managedObject }.filter {

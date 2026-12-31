@@ -345,8 +345,10 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
 
   /// Before the first song of the next round is preloaded: its order has to be known by then
   private func prepareNextRound() {
-    guard playBeforeNextRound == nil || playBeforeNextRound != reporter?.current?.id
-    else { return }
+    if let playBeforeNextRound, playBeforeNextRound == reporter?.current?.id {
+      if userEnd != nil { vibe?.didSkipBeforeNextRound() }
+      return
+    }
     suggestions?.willStartNextRound()
     vibe?.startNextRound()
     playBeforeNextRound = reporter?.current?.id

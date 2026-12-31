@@ -19,6 +19,7 @@
 //  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 //
 
+import CoreData
 import Foundation
 import MediaPlayer
 
@@ -98,6 +99,9 @@ public struct PlayContext {
   public var isKeepIndexDuringShuffle: Bool = false
   /// The user has tapped the song at `index`, not a button for the whole list
   public var isSongTapped = false
+  /// Set if `playables` are a random part of a longer list: all its songs, in its order. Magic
+  /// Shuffle chooses from all of them.
+  public var wholeList = [NSManagedObjectID]()
   /// Set if the songs are from a playlist
   private(set) var playlistId: String?
 
@@ -106,6 +110,13 @@ public struct PlayContext {
     self.index = 0
     self.playables = []
     self.type = .music
+  }
+
+  /// For a shuffle: a random part of the list if it has more than `maxCount` songs
+  public init(name: String, songs: [SongMO], maxCount: Int) {
+    let indices = Array(songs.indices)[randomPick: maxCount].sorted()
+    self.init(name: name, playables: indices.map { Song(managedObject: songs[$0]) })
+    if songs.count > maxCount { self.wholeList = songs.map { $0.objectID } }
   }
 
   public init(containable: PlayableContainable) {
@@ -673,6 +684,7 @@ class PlayerFacadeImpl: PlayerFacade {
   func removePlayable(at: PlayerIndex) {
     if at.queueType != .user, playerMode == .music, let playable = getPlayable(at: at) {
       suggestions?.didUserRemove(playable)
+      vibe?.didRemove(playable)
     }
     queueHandler.removePlayable(at: at)
   }
@@ -766,6 +778,7 @@ class PlayerFacadeImpl: PlayerFacade {
     )
     playerStatus.setShuffle(true)
     vibe?.didShuffle()
+    if playerMode == .music { vibe?.setWholeList(context.wholeList) }
     musicPlayer.notifyShuffleUpdated()
     musicPlayer.notifyPlaylistUpdated()
   }

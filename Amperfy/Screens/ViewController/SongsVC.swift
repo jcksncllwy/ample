@@ -397,14 +397,9 @@ class SongsVC: SingleFetchedResultsTableViewController<SongMO> {
       name: filterTitle,
       playables: []
     ) }
-    if displayedSongsMO.count > appDelegate.player.maxSongsToAddOnce {
-      let songsToPlay = displayedSongsMO[randomPick: appDelegate.player.maxSongsToAddOnce]
-        .compactMap { Song(managedObject: $0) }
-      return PlayContext(name: filterTitle, playables: songsToPlay)
-    } else {
-      let songsToPlay = displayedSongsMO.compactMap { Song(managedObject: $0) }
-      return PlayContext(name: filterTitle, playables: songsToPlay)
-    }
+    return PlayContext(
+      name: filterTitle, songs: displayedSongsMO, maxCount: appDelegate.player.maxSongsToAddOnce
+    )
   }
 
   private func createSortButtonMenu() -> UIMenu {

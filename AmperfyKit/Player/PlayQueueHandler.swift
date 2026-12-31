@@ -281,7 +281,46 @@ public class PlayQueueHandler {
     return activeQueue.reorder(from: currentIndex + 1, order: order)
   }
 
-  /// The same for all songs that have been played, before a repeated queue starts again
+  /// Everything but the user queue
+  var contextCount: Int { playerQueues.contextQueue.songCount }
+  var contextObjectIDs: Set<NSManagedObjectID> {
+    Set(playerQueues.contextQueue.playables.map { $0.objectID })
+  }
+
+  func getSong(_ objectID: NSManagedObjectID) -> Song? {
+    playerQueues.contextQueue.getSong(objectID)
+  }
+
+  /// Other songs come up, as many or more. The other order loses the same ones and gets the new ones
+  /// where they belong: `getIndexCB` is the place of a song in its list.
+  func replaceUpcoming(
+    _ playables: [AbstractPlayable], getIndexCB: (AbstractPlayable) -> Int?
+  ) {
+    let old = getAllNextQueueItems()
+    guard playables.count >= old.count else { return }
+    let oldIds = Set(old.map { $0.objectID })
+    let newIds = Set(playables.map { $0.objectID })
+    var incoming = playables.filter { !oldIds.contains($0.objectID) }
+      .map { (playable: $0, index: getIndexCB($0) ?? .max) }
+      .sorted { $0.index > $1.index }
+    var inactive = [AbstractPlayable]()
+    let outgoingIds = oldIds.subtracting(newIds)
+    for playable in playerQueues.inactiveQueue.playables
+      where !outgoingIds.contains(playable.objectID) {
+      if !incoming.isEmpty, let index = getIndexCB(playable) {
+        while let next = incoming.last, next.index < index {
+          inactive.append(next.playable)
+          incoming.removeLast()
+        }
+      }
+      inactive.append(playable)
+    }
+    inactive += incoming.reversed().map { $0.playable }
+    activeQueue.replace(from: currentIndex + 1, with: playables)
+    playerQueues.inactiveQueue.replace(from: 0, with: inactive)
+  }
+
+  /// Puts the songs that have been played into another order, before a repeated queue starts again
   @discardableResult
   func reorderPrevious(_ order: [Int]) -> Bool {
     guard order.count == prevQueueCount else { return false }
