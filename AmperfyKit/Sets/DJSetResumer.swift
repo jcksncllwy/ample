@@ -62,6 +62,8 @@ public final class DJSetResumer {
   private let uptime: () -> TimeInterval
   private let sendCB: (AccountInfo) -> ()
   private var current: Current?
+  /// Where the user wants to start, whatever is saved
+  private var requested: (song: Song, position: Double)?
   private var lastSave = -TimeInterval.infinity
   private var lastSend = -TimeInterval.infinity
 
@@ -89,6 +91,15 @@ public final class DJSetResumer {
     }
     send(account)
   }
+
+  /// Nil: where the user has left it
+  func setStart(_ position: Double?, of song: Song) {
+    requested = position.map { (song, $0) }
+  }
+
+  /// Only then a jump of the player counts. After a restart of the app, the set is there, but
+  /// hasn't been started.
+  func isFollowing(_ song: Song) -> Bool { current?.song == song }
 
   /// The user has jumped there: that is where the set is now
   func didSeek(to position: Double) {
@@ -169,15 +180,21 @@ extension DJSetResumer: MusicPlayable {
     let playable = player.getCurrent()
     // the same set again, after an error: it was left where it broke off
     leave()
+    let request = requested
+    requested = nil
     guard let song = playable?.asSong, song.isDJSet, let account = song.account?.info
     else { return }
-    let place = store.getPlace(of: song)
+    let target: Double? = if let request, request.song == song {
+      request.position > 0 ? request.position : nil
+    } else {
+      store.getPlace(of: song).flatMap { $0.isStarted ? $0.position : nil }
+    }
     current = Current(
       song: song,
       id: song.id,
       account: account,
       duration: Double(song.duration),
-      target: place.flatMap { $0.isStarted ? $0.position : nil }
+      target: target
     )
     lastSave = uptime()
     if let target = current?.target { player.seek(target) }

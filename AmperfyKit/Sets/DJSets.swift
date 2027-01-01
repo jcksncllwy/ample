@@ -123,6 +123,11 @@ public final class DJSets {
 
   /// Goes on where the user has left it. Nothing else follows by itself.
   public func play(_ song: Song) {
+    resumer?.setStart(nil, of: song)
+    start(song)
+  }
+
+  private func start(_ song: Song) {
     guard let player else { return }
     if player.currentlyPlaying == song {
       if !player.isPlaying { player.play() }
@@ -141,17 +146,16 @@ public final class DJSets {
     play(song)
   }
 
-  /// A tap on a track
+  /// A tap on a track. It starts there, also near the beginning or the end, where no place is saved.
   public func play(_ song: Song, from position: Double) {
-    guard let player, let account = song.account?.info else { return }
-    if player.currentlyPlaying == song {
+    guard let player, let resumer else { return }
+    if player.currentlyPlaying == song, resumer.isFollowing(song) {
+      resumer.setStart(nil, of: song)
       player.seek(toSecond: position)
     } else {
-      places.setPlace(
-        id: song.id, position: position, duration: Double(song.duration), for: account
-      )
+      resumer.setStart(position, of: song)
     }
-    play(song)
+    start(song)
   }
 }
 

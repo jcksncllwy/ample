@@ -161,6 +161,60 @@ final class DJSetPlayerTest: ListeningPlayerTestCase {
     XCTAssertEqual(place ?? 0, 20, accuracy: 2)
   }
 
+  // MARK: A tap on a track
+
+  private func leaveSet(at position: Double) async {
+    await start([mix])
+    await seek(to: position)
+    listen(20)
+    await start([songs[0]])
+    await waitUntil("left") { player.currentlyPlaying == songs[0] }
+    XCTAssertEqual(place ?? 0, position + 20, accuracy: 2)
+  }
+
+  private func checkStart(at position: Double) async {
+    sets.play(mix, from: position)
+    await waitUntil("set") { player.currentlyPlaying == mix && backendPlayer.canBeContinued }
+    await waitUntil("track") { abs(player.elapsedTime - position) < 2 }
+    listen(5)
+    XCTAssertEqual(player.elapsedTime, position + 5, accuracy: 2)
+  }
+
+  func testATrackInTheTail_StartsThere() async {
+    await leaveSet(at: 2000)
+    await checkStart(at: 3550)
+    XCTAssertTrue(player.isPlaying)
+  }
+
+  func testATrackInTheFirstSeconds_DoesNotGoToTheOldPlace() async {
+    for position in [0.0, 6.0] {
+      await leaveSet(at: 2000)
+      await checkStart(at: position)
+      listen(20)
+      player.pause()
+      XCTAssertEqual(place ?? 0, position + 25, accuracy: 2)
+    }
+  }
+
+  func testATrack_AfterARestartOfTheApp() async {
+    await start([mix])
+    await seek(to: 1500)
+    listen(20)
+    player.pause()
+    reopen()
+    mix = songs[3]
+    XCTAssertEqual(player.currentlyPlaying, mix, "still there, but not started")
+    await checkStart(at: 300)
+  }
+
+  func testATrack_CountsOnlyOnce() async {
+    await leaveSet(at: 2000)
+    await checkStart(at: 300)
+    await start([songs[0]])
+    await start([mix])
+    await waitUntil("where it was") { abs(player.elapsedTime - 305) < 3 }
+  }
+
   // MARK: The end
 
   func testNextWithNothingQueued_LetsTheSetPlayOn() async {

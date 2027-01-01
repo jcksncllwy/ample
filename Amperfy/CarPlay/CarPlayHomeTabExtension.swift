@@ -26,7 +26,7 @@ import Foundation
 
 extension CarPlaySceneDelegate {
   func updateHomeSections() {
-    guard let sharedHome else { return }
+    guard let sharedHome, activeAccount != nil else { return }
     let alreadyCreatedData = homeRowData
     let requestedData = sharedHome.data
     guard alreadyCreatedData !=
@@ -42,6 +42,12 @@ extension CarPlaySceneDelegate {
     guard let sharedHome else { return [] }
     var imageRows = [CPListImageRowItem]()
     for section in sharedHome.orderedVisibleSections {
+      // most servers have no sets
+      if section == .djSets, sharedHome.data[section]?.isEmpty ?? true {
+        homeImageRows[section] = nil
+        homeRowData[section] = sharedHome.data[section]
+        continue
+      }
       if let row = homeImageRows[section] {
         let alreadyCreatedData = homeRowData[section]
         let requestedData = sharedHome.data[section]
@@ -70,6 +76,8 @@ extension CarPlaySceneDelegate {
     }
 
     let imageRowElements = createHomeRowImageElements(section: section, isDetail: isDetailTemplate)
+    // what the detail row shows. It stays when the data changes.
+    var detailItems = requestedData ?? []
     let isRandomSection = section.isRandomSection
 
     var title: String?
@@ -115,6 +123,7 @@ extension CarPlaySceneDelegate {
             break
           }
           if section.isRandomSection {
+            detailItems = sharedHome.data[section] ?? []
             row.elements = createHomeRowImageElements(section: section, isDetail: true)
           }
           completion()
@@ -125,8 +134,10 @@ extension CarPlaySceneDelegate {
     }
     // listImageRowHandler CB is called when user pressed on a image inside the row
     row.listImageRowHandler = { [weak self] item, index, completion in
-      guard let self,
-            let selectedPlayable = sharedHome.data[section]?[index].playableContainable
+      guard let self else { completion(); return }
+      // the items that the row was made of: the data can have changed since
+      let items = isDetailTemplate ? detailItems : homeRowData[section] ?? []
+      guard let selectedPlayable = items.element(at: index)?.playableContainable
       else { completion(); return }
       Task { @MainActor in
         if !isOfflineMode {

@@ -77,9 +77,6 @@ final class HomeVC: UICollectionViewController {
 
   // MARK: - Lifecycle
 
-  @objc
-  private func refreshDJSets() { sharedHome.updateDJSets() }
-
   override func viewDidLoad() {
     super.viewDidLoad()
     // ensures that the collection view stops placing items under the sidebar
@@ -124,9 +121,6 @@ final class HomeVC: UICollectionViewController {
       selector: #selector(refreshMagicShuffle),
       name: .suggestionsChanged,
       object: nil
-    )
-    NotificationCenter.default.addObserver(
-      self, selector: #selector(refreshDJSets), name: .djSetsChanged, object: nil
     )
     appDelegate.notificationHandler.register(
       self,

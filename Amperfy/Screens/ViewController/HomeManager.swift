@@ -101,6 +101,7 @@ class HomeManager: NSObject {
   }
 
   /// The ones to go on with first
+  @objc
   func updateDJSets() {
     guard orderedVisibleSections.contains(.djSets) else { return }
     let (started, others) = AmperKit.shared.djSets.getSets(for: account, onlyCached: isOfflineMode)
@@ -111,6 +112,10 @@ class HomeManager: NSObject {
   }
 
   func createFetchController() {
+    NotificationCenter.default.removeObserver(self, name: .djSetsChanged, object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(updateDJSets), name: .djSetsChanged, object: nil
+    )
     updateDJSets()
     if orderedVisibleSections.contains(where: { $0 == .recentlyPlayedAlbums }) {
       albumsRecentlyPlayedFetchController = AlbumFetchedResultsController(
