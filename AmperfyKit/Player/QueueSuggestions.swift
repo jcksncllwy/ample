@@ -205,6 +205,9 @@ public final class QueueSuggestions {
 
   public var isOn: Bool { state.isOn }
 
+  /// The sounds of the songs are known, but not yet which of them the user wants to hear
+  public var isLookingForVibe: Bool { state.isOn && vibe?.isDiscovering ?? false }
+
   public var magicShuffleState: MagicShuffleState {
     guard state.isOn, let account = queueAccount else { return .off }
     if hasUpcomingSuggestions { return .mixing }

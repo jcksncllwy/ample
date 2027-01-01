@@ -87,6 +87,7 @@ final class PlayerToggleButton: UIButton {
   private struct Look: Equatable {
     let name: String
     let isOn: Bool
+    let isSearching: Bool
     let isEnabled: Bool
     let isVisible: Bool
   }
@@ -117,30 +118,41 @@ final class PlayerToggleButton: UIButton {
   }
 
   /// Invisible, it keeps its place: the other buttons stay where they are
-  func display(name: String, image: UIImage, isOn: Bool, isEnabled: Bool, isVisible: Bool) {
-    let newLook = Look(name: name, isOn: isOn, isEnabled: isEnabled, isVisible: isVisible)
+  /// - Parameter isSearching: on, but still looking for the vibe: only the outline of the shape
+  func display(
+    name: String, image: UIImage, isOn: Bool, isSearching: Bool = false, isEnabled: Bool,
+    isVisible: Bool
+  ) {
+    let newLook = Look(
+      name: name, isOn: isOn, isSearching: isSearching, isEnabled: isEnabled, isVisible: isVisible
+    )
     // the player refreshes often, and a tap must not lose its button
     guard newLook != look else { return }
     look = newLook
-    var config = UIButton.Configuration.player(isSelected: isOn)
+    let isFilled = isOn && !isSearching
+    var config = UIButton.Configuration.player(isSelected: isFilled)
     config.image = image
     config.preferredSymbolConfigurationForImage =
       UIImage.SymbolConfiguration(pointSize: 20, weight: .medium)
     config.contentInsets = .zero
     #if !targetEnvironment(macCatalyst)
       // otherwise the shape is half transparent, and faintly there on a disabled button
-      config.background.backgroundColor = isOn ? .label : .clear
+      config.background.backgroundColor = isFilled ? .label : .clear
     #endif
     config.background.backgroundInsets = NSDirectionalEdgeInsets(
       top: 3, leading: 3, bottom: 3, trailing: 3
     )
     config.cornerStyle = .capsule
+    if isOn, isSearching {
+      config.background.strokeColor = .label
+      config.background.strokeWidth = 2
+    }
     configuration = config
     self.isEnabled = isEnabled
     alpha = !isVisible ? 0 : isEnabled ? 1 : 0.35
     isAccessibilityElement = isVisible
     accessibilityLabel = name
-    accessibilityValue = isOn ? "On" : "Off"
+    accessibilityValue = !isOn ? "Off" : isSearching ? "On, looking for the vibe" : "On"
     largeContentTitle = name
     largeContentImage = image
   }

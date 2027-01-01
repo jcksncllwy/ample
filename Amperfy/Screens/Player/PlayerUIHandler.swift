@@ -258,6 +258,7 @@ class PlayerUIHandler: NSObject {
       name: AppDelegate.magicShuffleName,
       image: .suggestions,
       isOn: suggestions?.isOn ?? false,
+      isSearching: suggestions?.isLookingForVibe ?? false,
       isEnabled: isMusic && isAllowed && suggestions?.isAvailable ?? false,
       isVisible: isMusic && hasSource
     )
