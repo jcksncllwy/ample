@@ -130,6 +130,9 @@ class SsSongParserDelegate: SsPlayableParserDelegate {
           os_log("Genre <%s> has been created", log: log, type: .error, genreName)
           songBuffer?.genre = genre
         }
+      } else if songBuffer?.isDJSet ?? false {
+        // the genre was taken away: it is a song again
+        songBuffer?.genre = nil
       }
       if let createdTag = attributeDict["created"] {
         let dateFormatter = ISO8601DateFormatter()

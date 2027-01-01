@@ -296,6 +296,7 @@ class BackendAudioPlayer: NSObject {
             do {
               try await insertStreamPlayable(playable: nextPreloadedPlayable, queueType: .queue)
               if self.isAutoCachePlayedItems, nextPreloadedPlayable.isDownloadAvailable,
+                 !nextPreloadedPlayable.isDJSet,
                  let accountInfo = nextPreloadedPlayable.account?.info {
                 self.getPlayableDownloaderCB(accountInfo).download(object: nextPreloadedPlayable)
               }
@@ -608,7 +609,7 @@ class BackendAudioPlayer: NSObject {
           applyReplayGain()
           try await insertStreamPlayable(playable: playable)
           isPlaying = shouldPlaybackStart
-          if self.isAutoCachePlayedItems, !playable.isRadio,
+          if self.isAutoCachePlayedItems, !playable.isRadio, !playable.isDJSet,
              let accountInfo = playable.account?.info {
             self.getPlayableDownloaderCB(accountInfo).download(object: playable)
           }

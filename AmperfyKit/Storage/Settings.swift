@@ -344,16 +344,36 @@ public struct AccountSetting: Sendable, Codable {
   // ordered visible Home Sections
   private var _homeSections: [HomeSection] = HomeSection.defaultValue
   public var homeSections: [HomeSection] {
-    get { _homeSections }
-    set { _homeSections = newValue }
+    get {
+      guard _isDJSetsOnHome ?? true else { return _homeSections }
+      let visible = Set(_homeSections + [.djSets])
+      return homeSectionOrder.filter { visible.contains($0) }
+    }
+    set {
+      _homeSections = newValue.filter { $0 != .djSets }
+      _isDJSetsOnHome = newValue.contains(.djSets)
+    }
   }
+
+  // The sets on Home, kept apart from the other sections (see `HomeSection`)
+  // optional: settings stored before these properties existed must still decode
+  private var _isDJSetsOnHome: Bool?
+  private var _djSetsHomeIndex: Int?
 
   // all Home Sections (visible and hidden) in the order arranged by the user
   // optional: settings stored before this property existed must still decode
   private var _homeSectionOrder: [HomeSection]?
   public var homeSectionOrder: [HomeSection] {
-    get { (_homeSectionOrder ?? _homeSections).completingOrder(with: HomeSection.allCases) }
-    set { _homeSectionOrder = newValue }
+    get {
+      var order = (_homeSectionOrder ?? _homeSections)
+        .completingOrder(with: HomeSection.allCases.filter { $0 != .djSets })
+      order.insert(.djSets, at: min(max(_djSetsHomeIndex ?? 0, 0), order.count))
+      return order
+    }
+    set {
+      _homeSectionOrder = newValue.filter { $0 != .djSets }
+      _djSetsHomeIndex = newValue.firstIndex(of: .djSets)
+    }
   }
 
   /// The button at the top of Home. Not one of the sections: another version of the app could not
@@ -438,6 +458,13 @@ public struct AccountSetting: Sendable, Codable {
   public var isSuggestedAddedToLibrary: Bool {
     get { _isSuggestedAddedToLibrary ?? false }
     set { _isSuggestedAddedToLibrary = newValue }
+  }
+
+  /// The same for "Sets"
+  private var _isDJSetsAddedToLibrary: Bool?
+  public var isDJSetsAddedToLibrary: Bool {
+    get { _isDJSetsAddedToLibrary ?? false }
+    set { _isDJSetsAddedToLibrary = newValue }
   }
 
   private var _libraryDisplaySettings: LibraryDisplaySettings = .defaultSettings

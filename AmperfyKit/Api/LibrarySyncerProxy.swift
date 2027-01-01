@@ -241,4 +241,29 @@ extension LibrarySyncerProxy: LibrarySyncer {
   func parseLyrics(relFilePath: URL) async throws -> LyricsList {
     try await activeSyncer.parseLyrics(relFilePath: relFilePath)
   }
+
+  @MainActor
+  func syncDJSets() async throws {
+    try await activeSyncer.syncDJSets()
+  }
+
+  @MainActor
+  func requestNotSongIds() async throws -> Set<String>? {
+    try await activeSyncer.requestNotSongIds()
+  }
+
+  @MainActor
+  func requestBookmarks() async throws -> [DJSetBookmark] {
+    try await activeSyncer.requestBookmarks()
+  }
+
+  @MainActor
+  func setBookmark(songId: String, position: Double) async throws {
+    try await activeSyncer.setBookmark(songId: songId, position: position)
+  }
+
+  @MainActor
+  func deleteBookmark(songId: String) async throws {
+    try await activeSyncer.deleteBookmark(songId: songId)
+  }
 }

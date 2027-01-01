@@ -259,16 +259,17 @@ public final class QueueSuggestions {
 
   // MARK: Plain shuffle
 
-  /// All songs that are neither a suggestion nor rejected, or a favorite
+  /// All songs that are neither a suggestion nor rejected, or a favorite. Without sets and all else
+  /// that isn't a song, even if it is a favorite.
   public func withoutSuggestions(_ playables: [AbstractPlayable]) -> [AbstractPlayable] {
-    let isKeptOut = createPlainShuffleFilter()
+    let isKeptOut = createPlainShuffleFilter(count: playables.count)
     return playables.filter { !isKeptOut($0) }
   }
 
   /// A context to be shuffled. If the user asks for suggestions only, they are kept.
   func prepareForPlainShuffle(context: PlayContext) -> PlayContext {
     guard context.type == .music, !isSuggestionList(context) else { return context }
-    let isKeptOut = createPlainShuffleFilter()
+    let isKeptOut = createPlainShuffleFilter(count: context.playables.count)
     var index = 0
     var playables = [AbstractPlayable]()
     for (position, playable) in context.playables.enumerated() {
@@ -308,9 +309,13 @@ public final class QueueSuggestions {
     source.getKeptOutIds(for: library.getAccount(info: info))
   }
 
-  private func createPlainShuffleFilter() -> (AbstractPlayable) -> Bool {
+  /// - Parameter count: about how many will be asked for
+  private func createPlainShuffleFilter(count: Int = .max) -> (AbstractPlayable) -> Bool {
     var ids = [Account: Set<String>]()
+    // for a few, this is faster than reading all sets
+    let nonSongs = count > 10 ? library.getNonSongObjectIDs() : nil
     return { playable in
+      if nonSongs?.contains(playable.objectID) ?? (playable.trackKind != .song) { return true }
       guard let song = playable.asSong, !song.isFavorite, let account = song.account
       else { return false }
       if self.isRejected(song) { return true }

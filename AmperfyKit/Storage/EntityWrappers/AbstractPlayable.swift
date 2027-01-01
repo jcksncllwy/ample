@@ -385,6 +385,9 @@ public class AbstractPlayable: AbstractLibraryEntity, Downloadable {
       if bitrate > 0 {
         infoContent.append("Bitrate \(bitrate)")
       }
+      if trackKind == .other {
+        infoContent.append(TrackKind.otherGenreName)
+      }
       if details.isShowDetailedInfo {
         if isCached {
           if let contentType = contentType, let fileContentType = fileContentType,

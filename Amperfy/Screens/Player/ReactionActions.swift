@@ -161,7 +161,8 @@ extension PopupPlayerVC {
   }
 
   func refreshDislikeButton(button: UIButton) {
-    let isSong = player.playerMode == .music && player.currentlyPlaying?.isSong ?? false
+    let isSong = player.playerMode == .music && player.currentlyPlaying?.isSong ?? false &&
+      player.currentlyPlaying?.trackKind == .song
     var config = UIButton.Configuration.playerRound()
     config.image = .suggestionReject
     config.baseForegroundColor = .label

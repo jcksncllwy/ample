@@ -33,6 +33,9 @@ public enum HomeSection: Int, Sendable, CaseIterable, Codable {
   case randomArtists
   case randomGenres
   case randomSongs
+  // Never stored: another version of the app could not read settings with a section it doesn't know.
+  // `AccountSettings` keeps its place apart.
+  case djSets
 
   static let defaultValue: [HomeSection] = [
     .randomAlbums,
@@ -53,6 +56,7 @@ public enum HomeSection: Int, Sendable, CaseIterable, Codable {
     case .randomArtists: return "Random Artists"
     case .randomGenres: return "Random Genres"
     case .randomSongs: return "Random Songs"
+    case .djSets: return "Sets"
     }
   }
 
@@ -72,6 +76,7 @@ public enum HomeSection: Int, Sendable, CaseIterable, Codable {
     case .randomArtists: return true
     case .randomGenres: return true
     case .randomSongs: return true
+    case .djSets: return false
     }
   }
 }

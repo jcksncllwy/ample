@@ -274,8 +274,8 @@ extension SettingsSearchEntry {
     ),
     .init(
       page: .displayAndInteraction,
-      title: "Music Player Skip Buttons",
-      sectionText: "Add skip forward and skip backward buttons to the music player, along with the previous/next buttons.",
+      title: "Skip Buttons for Short Songs",
+      sectionText: "Show the buttons to jump 10 seconds back and forward for short songs too. Sets and everything from 5 minutes on always have them.",
       keywords: "seconds rewind seek"
     ),
     .init(

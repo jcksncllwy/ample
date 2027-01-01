@@ -81,7 +81,8 @@ public class AutoDownloadLibrarySyncer {
        storage.settings.accounts.getSetting(account.info).read.isAutoDownloadLatestSongsActive {
       var newestSongs = [AbstractPlayable]()
       for album in newNewestAlbums {
-        newestSongs.append(contentsOf: album.songs)
+        // a set is as large as twenty songs: only when the user asks for it
+        newestSongs.append(contentsOf: album.songs.filter { !$0.isDJSet })
       }
       playableDownloadManager.download(objects: newestSongs)
     }

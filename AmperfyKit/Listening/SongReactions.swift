@@ -293,6 +293,8 @@ public final class SongReactions {
   /// One tap on thumbs down: skips at once. Nil if there is nothing new to tell the user.
   @discardableResult
   public func tapDislike(_ target: ReactionTarget) -> Reaction? {
+    // sets and skits are never picked by chance anyway
+    guard target.song.trackKind == .song else { return nil }
     let now = uptime
     // a slip while hammering the heart
     guard now - lastLikeTap >= Self.guardDuration else { return nil }

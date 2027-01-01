@@ -183,7 +183,7 @@ final class VibeListTest: VibeTestCase {
       gone.insert(upcoming[index])
       player.removePlayable(at: PlayerIndex(queueType: .next, index: index))
     }
-    let deleted = listSongs.first { !activeIds.contains($0.id) }!
+    let deleted = listSongs.first { !activeIds.contains($0.id) && !gone.contains($0.id) }!
     let deletedId = deleted.id
     deleted.managedObject.managedObjectContext!.delete(deleted.managedObject)
     library.saveContext()

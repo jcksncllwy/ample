@@ -58,6 +58,8 @@ struct ListeningSong: Codable, Equatable {
   let artist: String
   let album: String
   let durationS: Int?
+  /// Not part of the song, but of everything that is said about it (see `ListeningEvent.kind`)
+  private(set) var kind: TrackKind = .song
 
   enum CodingKeys: String, CodingKey {
     case id
@@ -78,6 +80,7 @@ struct ListeningSong: Codable, Equatable {
     self.artist = shorten(song.creatorName)
     self.album = shorten(song.album?.name ?? "")
     self.durationS = song.duration > 0 ? song.duration : nil
+    self.kind = song.trackKind
   }
 }
 
@@ -103,6 +106,8 @@ struct ListeningEvent: Codable, Equatable {
   let type: Kind
   let at: String
   var song: ListeningSong?
+  /// Nil for songs. Nothing else counts for the suggestions.
+  var kind: String?
   /// The play during which it happened
   var play: String?
 
@@ -127,6 +132,7 @@ struct ListeningEvent: Codable, Equatable {
     case type
     case at
     case song
+    case kind
     case play
     case endedAt = "ended_at"
     case heardS = "heard_s"
@@ -145,6 +151,11 @@ struct ListeningEvent: Codable, Equatable {
     self.type = type
     self.at = Self.format(date)
     self.song = song
+    self.kind = switch song?.kind {
+    case nil, .song: nil
+    case .djSet: "set"
+    case .other: "other"
+    }
     self.play = play
   }
 

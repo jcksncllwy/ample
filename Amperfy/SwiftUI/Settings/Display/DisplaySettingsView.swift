@@ -89,12 +89,12 @@ struct DisplaySettingsView: View {
         SettingsSection(
           content: {
             SettingsCheckBoxRow(
-              title: "Music Player Skip Buttons",
+              title: "Skip Buttons for Short Songs",
               isOn: $settings.isShowMusicPlayerSkipButtons
             )
           },
           footer:
-          "Add skip forward and skip backward buttons to the music player, along with the previous/next buttons."
+          "Show the buttons to jump 10 seconds back and forward for short songs too. Sets and everything from 5 minutes on always have them."
         )
 
         if let activeAccountInfo = settings.activeAccountInfo,

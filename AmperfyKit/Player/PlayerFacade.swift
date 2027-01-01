@@ -282,8 +282,16 @@ extension PlayerFacade {
   public var maxSongsToAddOnce: Int { 500 }
   public var skipForwardPodcastInterval: Double { 30.0 }
   public var skipBackwardPodcastInterval: Double { 15.0 }
-  public var skipForwardMusicInterval: Double { 10.0 }
-  public var skipBackwardMusicInterval: Double { 10.0 }
+  /// The same way back and forth. In a set, ten seconds are nothing.
+  public var skipForwardMusicInterval: Double { isSetPlaying ? 30.0 : 10.0 }
+  public var skipBackwardMusicInterval: Double { isSetPlaying ? 30.0 : 10.0 }
+  private var isSetPlaying: Bool { currentlyPlaying?.isDJSet ?? false }
+  /// From this length on, the player has buttons to jump back and forth
+  public static var minDurationForSkipButtons: Int { 5 * 60 }
+  public var isLongTrackPlaying: Bool {
+    guard let currentlyPlaying, !currentlyPlaying.isRadio else { return false }
+    return currentlyPlaying.isDJSet || currentlyPlaying.duration >= Self.minDurationForSkipButtons
+  }
 
   public var skipForwardInterval: Double {
     switch playerMode {
@@ -297,7 +305,7 @@ extension PlayerFacade {
   public var skipForwardIcon: UIImage {
     switch playerMode {
     case .music:
-      return .skipForward10
+      return isSetPlaying ? .skipForward30 : .skipForward10
     case .podcast:
       return .skipForward30
     }
@@ -315,7 +323,7 @@ extension PlayerFacade {
   public var skipBackwardIcon: UIImage {
     switch playerMode {
     case .music:
-      return .skipBackward10
+      return isSetPlaying ? .skipBackward30 : .skipBackward10
     case .podcast:
       return .skipBackward15
     }
@@ -353,6 +361,8 @@ class PlayerFacadeImpl: PlayerFacade {
   private let vibe: VibeQueue?
   let reporter: ListeningReporter?
   let reactions: SongReactions?
+  /// The user has jumped to this second
+  var onSeek: ((Double) -> ())?
   private var control: ListeningControl? = .app
 
   init(
@@ -384,12 +394,16 @@ class PlayerFacadeImpl: PlayerFacade {
       backendAudioPlayer?.nextPreloadedPlayable
     }
     vibe?.onReordered = { [weak musicPlayer] in musicPlayer?.notifyPlaylistUpdated() }
+    // sets, skits and the like are no part of a vibe
     reporter?.onStarted = { [weak vibe, weak musicPlayer] in
+      guard $0.kind == .song else { return }
       vibe?.didStart(
         $0, isChosen: musicPlayer?.isSongTapped ?? false, rewind: musicPlayer?.rewind
       )
     }
-    reporter?.onEnded = { [weak vibe] in vibe?.didEnd($0, end: $1) }
+    reporter?.onEnded = { [weak vibe] in
+      if $0.kind == .song { vibe?.didEnd($0, end: $1) }
+    }
     guard let reporter, let favorites else {
       self.reactions = nil
       return
@@ -644,6 +658,7 @@ class PlayerFacadeImpl: PlayerFacade {
     switch currentlyPlaying.derivedType {
     case .podcastEpisode, .song:
       backendAudioPlayer.seek(toSecond: toSecond)
+      onSeek?(toSecond)
     case .radio:
       break // do nothing
     }

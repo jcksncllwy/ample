@@ -348,7 +348,8 @@ class PlayableTableCell: BasicTableCell {
       .getSetting(playable.account?.info).read.themePreference
     let userSettings = appDelegate.storage.settings.user
     titleLabel.text = playable.title
-    artistLabel.text = playable.creatorName
+    artistLabel.text = playable.isDJSet ?
+      "Set \(CommonString.oneMiddleDot) \(playable.creatorName)" : playable.creatorName
 
     configureStyle(
       playable: playable,

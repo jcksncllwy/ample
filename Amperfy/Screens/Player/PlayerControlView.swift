@@ -53,6 +53,8 @@ class PlayerControlView: UIView {
   weak var controlStackView: UIStackView!
   private let magicShuffleButton = PlayerToggleButton()
   private let shuffleButton = PlayerToggleButton()
+  /// Takes the place of the audio info after a set has begun again
+  private let lostPlaceButton = UIButton(configuration: .plain())
 
   @IBOutlet
   weak var timeSlider: UISlider!
@@ -105,6 +107,7 @@ class PlayerControlView: UIView {
     volumeButton.accessibilityLabel = "Volume"
     optionsButton.accessibilityLabel = "Options"
     setupShuffleButtons()
+    setupLostPlaceButton()
     refreshPlayer()
     playerHandler?.refreshPlayerOptions(
       optionsButton: optionsButton,
@@ -147,6 +150,46 @@ class PlayerControlView: UIView {
     appDelegate.notificationHandler.register(
       self, selector: #selector(refreshShuffleButtons), name: .suggestionsChanged, object: nil
     )
+  }
+
+  private func setupLostPlaceButton() {
+    lostPlaceButton.translatesAutoresizingMaskIntoConstraints = false
+    lostPlaceButton.isHidden = true
+    addSubview(lostPlaceButton)
+    NSLayoutConstraint.activate([
+      lostPlaceButton.centerXAnchor.constraint(equalTo: timeSlider.centerXAnchor),
+      lostPlaceButton.centerYAnchor.constraint(
+        equalTo: elapsedTimeLabel.centerYAnchor,
+        constant: 3
+      ),
+      lostPlaceButton.heightAnchor.constraint(equalToConstant: 28),
+    ])
+    lostPlaceButton.addAction(UIAction { [weak self] _ in
+      AmperKit.shared.djSets.returnToLostPlace()
+      self?.refreshLostPlaceButton()
+    }, for: .touchUpInside)
+    appDelegate.notificationHandler.register(
+      self, selector: #selector(refreshLostPlaceButton), name: .djSetPlacesChanged, object: nil
+    )
+  }
+
+  @objc
+  private func refreshLostPlaceButton() {
+    let place = AmperKit.shared.djSets.lostPlace
+    lostPlaceButton.isHidden = place == nil
+    audioInfoLabel.alpha = place == nil ? 1 : 0
+    playTypeIcon.alpha = place == nil ? 1 : 0
+    guard let place else { return }
+    let time = ClockTime(timeInSeconds: Int(place)).asShortString()
+    var config = UIButton.Configuration.gray()
+    config.cornerStyle = .capsule
+    config.buttonSize = .small
+    config.baseForegroundColor = .label
+    config.attributedTitle = AttributedString(
+      "Back to \(time)",
+      attributes: .init([.font: UIFont.systemFont(ofSize: 13, weight: .semibold)])
+    )
+    lostPlaceButton.configuration = config
   }
 
   @objc
@@ -283,6 +326,7 @@ class PlayerControlView: UIView {
     playerHandler?.refreshPrevNextButtons(previousButton: previousButton, nextButton: nextButton)
     playerHandler?.refreshDisplayPlaylistButton(displayPlaylistButton: displayPlaylistButton)
     refreshShuffleButtons()
+    refreshLostPlaceButton()
     refreshPlayerModeChangeButton()
   }
 

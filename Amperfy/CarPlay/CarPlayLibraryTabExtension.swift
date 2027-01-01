@@ -32,7 +32,7 @@ extension LibraryDisplayType {
          .podcasts,
          .radios, .recentAlbums:
       return true
-    case .directories, .downloads, .songs, .suggested:
+    case .directories, .djSets, .downloads, .songs, .suggested:
       return false
     case .playlists:
       return false // playlists have their own tab
@@ -114,7 +114,7 @@ extension CarPlaySceneDelegate {
         sectionToDisplay = albumsRecentSection
       case .radios:
         sectionToDisplay = radioSection
-      case .directories, .downloads, .playlists, .songs, .suggested:
+      case .directories, .djSets, .downloads, .playlists, .songs, .suggested:
         break // do nothing
       }
       guard let sectionToDisplay else { completion(); return }

@@ -1041,6 +1041,100 @@ class SubsonicLibrarySyncer: CommonLibrarySyncer, LibrarySyncer {
   }
 
   @MainActor
+  func syncDJSets() async throws {
+    guard isSyncAllowed else { return }
+    var ids = Set<String>()
+    var offset = 0
+    var count = 0
+    repeat {
+      let response = try await subsonicServerApi.requestSongs(
+        genre: DJSet.genreName, offset: offset, count: Self.maxItemCountToPollAtOnce
+      )
+      let page: [String] = try await storage.async.performAndGet { asyncCompanion in
+        let accountAsync = asyncCompanion.library.getAccount(managedObjectId: self.accountObjectId)
+        let idParserDelegate = SsIDsParserDelegate(performanceMonitor: self.performanceMonitor)
+        try self.parse(
+          response: response,
+          delegate: idParserDelegate,
+          isThrowingErrorsAllowed: false
+        )
+        let prefetch = asyncCompanion.library.getElements(
+          account: accountAsync,
+          prefetchIDs: idParserDelegate.prefetchIDs
+        )
+        let parserDelegate = SsSongParserDelegate(
+          performanceMonitor: self.performanceMonitor,
+          prefetch: prefetch,
+          account: accountAsync,
+          library: asyncCompanion.library
+        )
+        try self.parse(response: response, delegate: parserDelegate)
+        return parserDelegate.parsedSongs.map { $0.id }
+      }
+      count = page.count
+      offset += count
+      ids.formUnion(page)
+    } while count >= Self.maxItemCountToPollAtOnce
+    // Sets that are songs again, or gone
+    let others = storage.main.library.getDJSets(for: account)
+      .filter { !ids.contains($0.id) }
+    for song in others {
+      do {
+        try await sync(song: song)
+      } catch let error as ResponseError
+        where error.statusCode == SubsonicServerApi.SubsonicError.requestedDataNotFound.rawValue {
+        song.remoteStatus = .deleted
+        storage.main.saveContext()
+      }
+    }
+  }
+
+  @MainActor
+  func requestNotSongIds() async throws -> Set<String>? {
+    guard isSyncAllowed else { return nil }
+    var ids = Set<String>()
+    var offset = 0
+    var count = 0
+    repeat {
+      let response = try await subsonicServerApi.requestSongs(
+        genre: TrackKind.otherGenreName, offset: offset, count: Self.maxItemCountToPollAtOnce
+      )
+      // half a list would turn skits into songs: any error ends this
+      let parserDelegate = SsIDsParserDelegate(performanceMonitor: performanceMonitor)
+      try parse(response: response, delegate: parserDelegate)
+      let page = parserDelegate.prefetchIDs.songIDs
+      count = page.count
+      offset += count
+      ids.formUnion(page)
+    } while count >= Self.maxItemCountToPollAtOnce
+    return ids
+  }
+
+  @MainActor
+  func requestBookmarks() async throws -> [DJSetBookmark] {
+    guard isSyncAllowed else { return [] }
+    let response = try await subsonicServerApi.requestBookmarks()
+    let parserDelegate = SsBookmarkParserDelegate(performanceMonitor: performanceMonitor)
+    try parse(response: response, delegate: parserDelegate)
+    return parserDelegate.bookmarks
+  }
+
+  @MainActor
+  func setBookmark(songId: String, position: Double) async throws {
+    guard isSyncAllowed else { throw URLError(.notConnectedToInternet) }
+    let response = try await subsonicServerApi
+      .requestBookmarkCreate(id: songId, position: position)
+    try parseForError(response: response)
+  }
+
+  @MainActor
+  func deleteBookmark(songId: String) async throws {
+    guard isSyncAllowed else { throw URLError(.notConnectedToInternet) }
+    let response = try await subsonicServerApi.requestBookmarkDelete(id: songId)
+    try parseForError(response: response)
+  }
+
+  @MainActor
   func requestPodcastEpisodeDelete(podcastEpisode: PodcastEpisode) async throws {
     guard isSyncAllowed else { return }
     let response = try await subsonicServerApi.requestPodcastEpisodeDelete(id: podcastEpisode.id)

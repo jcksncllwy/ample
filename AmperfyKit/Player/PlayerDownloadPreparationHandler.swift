@@ -83,7 +83,9 @@ public class PlayerDownloadPreparationHandler {
   }
 
   private func download(_ playable: AbstractPlayable) {
-    guard !playable.isCached, !playable.isRadio, let account = playable.account?.info,
+    // a set is as large as twenty songs: only if the user asks for it
+    guard !playable.isCached, !playable.isRadio, !playable.isDJSet,
+          let account = playable.account?.info,
           requested.insert(playable.objectID).inserted else { return }
     getPlayableDownloaderCB(account).download(object: playable)
   }

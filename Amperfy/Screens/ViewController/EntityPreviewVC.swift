@@ -105,6 +105,12 @@ class EntityPreviewActionBuilder {
     if isShuffle {
       playActions.append(createPlayShuffledAction())
     }
+    if isPlay, let song = (entityContainer as? AbstractPlayable)?.asSong, song.isDJSet,
+       AmperKit.shared.djSets.places.getPlace(of: song)?.isStarted ?? false {
+      playActions.append(UIAction(title: "Start Over", image: .startOver) { _ in
+        AmperKit.shared.djSets.startOver(song)
+      })
+    }
     if isInstantMix {
       playActions.append(createInstantMixAction())
     }
@@ -258,7 +264,7 @@ class EntityPreviewActionBuilder {
         playerIndexCb != nil ||
         (!song.isCached && appDelegate.storage.settings.user.isOfflineMode)
     ) &&
-      appDelegate.storage.settings.user.isPlayerShuffleButtonEnabled
+      appDelegate.storage.settings.user.isPlayerShuffleButtonEnabled && !song.isDJSet
     isMusicQueue = !(
       (playContextCb == nil) ||
         playerIndexCb != nil ||
@@ -272,7 +278,7 @@ class EntityPreviewActionBuilder {
     isGoToSiteUrl = false
     isShowPodcastDetails = false
     isShowSongDetails = true
-    isInstantMix = appDelegate.storage.settings.user.isOnlineMode
+    isInstantMix = appDelegate.storage.settings.user.isOnlineMode && song.trackKind == .song
     isShareable = song.isCached || appDelegate.storage.settings.user.isOnlineMode
   }
 
@@ -544,7 +550,8 @@ class EntityPreviewActionBuilder {
           self.reloadRootView()
         }
     )
-    if isCurrentSong(song), appDelegate.player.reactions?.getTarget() != nil {
+    if isCurrentSong(song), song.trackKind == .song,
+       appDelegate.player.reactions?.getTarget() != nil {
       actions.append(UIAction(title: "Dislike", image: .suggestionReject) { _ in
         // the menu can have been open for a while
         guard self.isCurrentSong(song) else { return }
@@ -899,6 +906,11 @@ class EntityPreviewActionBuilder {
           let lyricsAccount = song.account
     else { return nil }
 
+    if song.isDJSet {
+      return UIAction(title: "Show Tracks", image: .listBullet) { _ in
+        DJSetTracksVC.present(song, on: self.rootView)
+      }
+    }
     return UIAction(title: "Show Lyrics", image: .lyrics) { action in
       self.showLyrics(lyricsRelFilePath: lyricsRelFilePath, lyricsAccount: lyricsAccount)
     }

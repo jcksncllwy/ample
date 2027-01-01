@@ -230,6 +230,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
           isAppOpened: true
         )
       appDelegate.addSuggestedToLibrary(accountInfo)
+      appDelegate.refreshDJSets(accountInfo)
     }
   }
 

@@ -319,9 +319,27 @@ public class AmperKit {
       settings: storage.settings
     )
     curPlayer.addNotifier(notifier: playerNotificationAdapter!)
+    djSets.connect(to: facadeImpl) { [weak backendAudioPlayer] in
+      backendAudioPlayer?.seek(toSecond: $0)
+    }
+    facadeImpl.onSeek = { [weak self] in self?.djSets.didSeek(to: $0) }
 
     return facadeImpl
   }
+
+  /// DJ sets and long mixes
+  @MainActor
+  public lazy var djSets = {
+    let networkMonitor = networkMonitor
+    let settings = storage.settings
+    return DJSets(
+      library: storage.main.library,
+      folder: URL.applicationSupportDirectory.appendingPathComponent("Sets", isDirectory: true),
+      getServerCB: { [weak self] in self?.getMeta($0).librarySyncer },
+      isOnlineCB: { networkMonitor.isConnectedToNetwork && settings.user.isOnlineMode },
+      getAccountsCB: { settings.accounts.allAccounts }
+    )
+  }()
 
   @MainActor
   private func startListeningReports() {

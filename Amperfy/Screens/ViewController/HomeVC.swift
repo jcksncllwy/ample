@@ -44,6 +44,12 @@ final class HomeVC: UICollectionViewController {
   private static let magicShuffleKind = "HomeMagicShuffle"
   private var isMagicShuffleShown = false
 
+  /// Where the sets are on Home, for the layout: they have one line more below the artwork
+  @MainActor
+  private final class SetsPlace { var sectionIndex: Int? }
+
+  private let setsPlace: SetsPlace
+
   // MARK: - Init
 
   init(account: Account) {
@@ -55,7 +61,9 @@ final class HomeVC: UICollectionViewController {
       getMeta: appDelegate.getMeta,
       eventLogger: appDelegate.eventLogger
     )
-    let layout = HomeVC.createLayout()
+    let setsPlace = SetsPlace()
+    self.setsPlace = setsPlace
+    let layout = HomeVC.createLayout(setsPlace: setsPlace)
     super.init(collectionViewLayout: layout)
     sharedHome.applySnapshotCB = { [weak self] in
       guard let self else { return }
@@ -68,6 +76,9 @@ final class HomeVC: UICollectionViewController {
   }
 
   // MARK: - Lifecycle
+
+  @objc
+  private func refreshDJSets() { sharedHome.updateDJSets() }
 
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -114,6 +125,9 @@ final class HomeVC: UICollectionViewController {
       name: .suggestionsChanged,
       object: nil
     )
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(refreshDJSets), name: .djSetsChanged, object: nil
+    )
     appDelegate.notificationHandler.register(
       self,
       selector: #selector(refreshOfflineMode),
@@ -131,6 +145,7 @@ final class HomeVC: UICollectionViewController {
     super.viewIsAppearing(animated)
     isAppeared = true
     refreshMagicShuffle()
+    sharedHome.updateDJSets()
     extendSafeAreaToAccountForMiniPlayer()
     sharedHome.updateFromRemote()
   }
@@ -142,7 +157,7 @@ final class HomeVC: UICollectionViewController {
 
   // MARK: - Layout
 
-  private static func createLayout(hasMagicShuffle: Bool = false)
+  private static func createLayout(setsPlace: SetsPlace, hasMagicShuffle: Bool = false)
     -> UICollectionViewCompositionalLayout {
     let layout = UICollectionViewCompositionalLayout { sectionIndex, environment in
       guard let _ = HomeSection(rawValue: sectionIndex) else { return nil }
@@ -155,8 +170,10 @@ final class HomeVC: UICollectionViewController {
       let item = NSCollectionLayoutItem(layoutSize: itemSize)
 
       // Group: fixed width to show large image; height fits image + labels for the text size
-      let labelAreaHeight = AlbumCollectionCell
-        .labelAreaHeight(for: environment.traitCollection, defaultHeight: 50.0)
+      let labelAreaHeight = AlbumCollectionCell.labelAreaHeight(
+        for: environment.traitCollection,
+        defaultHeight: sectionIndex == setsPlace.sectionIndex ? 72.0 : 50.0
+      )
       let groupSize = NSCollectionLayoutSize(
         widthDimension: .absolute(itemWidth),
         heightDimension: .absolute(itemWidth + labelAreaHeight)
@@ -216,7 +233,7 @@ final class HomeVC: UICollectionViewController {
     let isAtTop = offset.y + collectionView.adjustedContentInset.top <= 1
     // a new layout: a changed one moves the list by the height of the button at later updates
     collectionView.setCollectionViewLayout(
-      Self.createLayout(hasMagicShuffle: isShown),
+      Self.createLayout(setsPlace: setsPlace, hasMagicShuffle: isShown),
       animated: false
     )
     guard isAtTop, viewIfLoaded?.window != nil else { return }
@@ -231,6 +248,10 @@ final class HomeVC: UICollectionViewController {
     collectionView.register(
       UINib(nibName: AlbumCollectionCell.typeName, bundle: .main),
       forCellWithReuseIdentifier: AlbumCollectionCell.typeName
+    )
+    collectionView.register(
+      DJSetCollectionCell.self,
+      forCellWithReuseIdentifier: DJSetCollectionCell.typeName
     )
     collectionView.register(
       SectionHeaderView.self,
@@ -251,6 +272,14 @@ final class HomeVC: UICollectionViewController {
       HomeSection,
       HomeItem
     >(collectionView: collectionView) { collectionView, indexPath, item in
+      if item.section == .djSets, let song = item.playableContainable as? Song {
+        let cell = collectionView.dequeueReusableCell(
+          withReuseIdentifier: DJSetCollectionCell.typeName,
+          for: indexPath
+        ) as! DJSetCollectionCell
+        cell.display(song)
+        return cell
+      }
       let cell = collectionView.dequeueReusableCell(
         withReuseIdentifier: AlbumCollectionCell.typeName,
         for: indexPath
@@ -281,7 +310,8 @@ final class HomeVC: UICollectionViewController {
               withReuseIdentifier: SectionHeaderView.reuseID,
               for: indexPath
             ) as? SectionHeaderView,
-            let section = self?.sharedHome.orderedVisibleSections.element(at: indexPath.section)
+            let section = self?.dataSource.snapshot().sectionIdentifiers
+            .element(at: indexPath.section)
       else {
         return nil
       }
@@ -308,8 +338,12 @@ final class HomeVC: UICollectionViewController {
 
   private func applySnapshot(animated: Bool = true) {
     var snapshot = NSDiffableDataSourceSnapshot<HomeSection, HomeItem>()
-    snapshot.appendSections(sharedHome.orderedVisibleSections)
-    for section in sharedHome.orderedVisibleSections {
+    // most servers have no sets
+    let sections = sharedHome.orderedVisibleSections
+      .filter { $0 != .djSets || sharedHome.data[$0]?.isEmpty == false }
+    snapshot.appendSections(sections)
+    setsPlace.sectionIndex = sections.firstIndex(of: .djSets)
+    for section in sections {
       // Ids are stable per entity, so a repeated entity would be a duplicate identifier (assert).
       var seenIds = Set<String>()
       let items = (sharedHome.data[section] ?? []).filter { seenIds.insert($0.id).inserted }
@@ -433,6 +467,8 @@ final class HomeVC: UICollectionViewController {
         animated: true
       )
       navigationController?.navigationBar.prefersLargeTitles = false
+    } else if let song = playableContainer as? Song, song.isDJSet {
+      AmperKit.shared.djSets.play(song)
     } else if let song = playableContainer as? Song {
       appDelegate.player.play(context: PlayContext(containable: song))
     } else if let podcastEpisode = playableContainer as? PodcastEpisode,

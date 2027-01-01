@@ -127,24 +127,31 @@ class PlayerUIHandler: NSObject {
     }
   }
 
+  /// For everything long, and if the user wants them for short songs too. They keep their place in
+  /// the row, so that no button moves when a song of another length comes.
   func refreshSkipButtons(skipBackwardButton: UIButton, skipForwardButton: UIButton) {
-    skipBackwardButton.accessibilityLabel = "Skip Back 10 Seconds"
-    skipForwardButton.accessibilityLabel = "Skip Forward 10 Seconds"
-    switch player.playerMode {
-    case .music:
-      skipBackwardButton.isHidden = !appDelegate.storage.settings.user.isShowMusicPlayerSkipButtons
-      skipBackwardButton.isEnabled = player.isSkipAvailable
-      skipBackwardButton.alpha = !appDelegate.storage.settings.user
-        .isShowMusicPlayerSkipButtons ? 0.0 : 1.0
-      skipForwardButton.isHidden = !appDelegate.storage.settings.user.isShowMusicPlayerSkipButtons
-      skipForwardButton.isEnabled = player.isSkipAvailable
-      skipForwardButton.alpha = !appDelegate.storage.settings.user
-        .isShowMusicPlayerSkipButtons ? 0.0 : 1.0
-    case .podcast:
-      skipBackwardButton.isHidden = true
-      skipBackwardButton.isEnabled = true
-      skipForwardButton.isHidden = true
-      skipForwardButton.isEnabled = true
+    let isMusic = player.playerMode == .music
+    let isVisible = isMusic && (
+      player.isLongTrackPlaying || appDelegate.storage.settings.user.isShowMusicPlayerSkipButtons
+    )
+    for (button, image, text) in [
+      (
+        skipBackwardButton,
+        player.skipBackwardIcon,
+        "Skip Back \(Int(player.skipBackwardMusicInterval)) Seconds"
+      ),
+      (
+        skipForwardButton,
+        player.skipForwardIcon,
+        "Skip Forward \(Int(player.skipForwardMusicInterval)) Seconds"
+      ),
+    ] {
+      button.isHidden = !isMusic
+      button.alpha = isVisible ? 1 : 0
+      button.isEnabled = isVisible && player.isSkipAvailable
+      button.isAccessibilityElement = isVisible
+      button.accessibilityLabel = text
+      if isMusic { button.setImage(image, for: .normal) }
     }
   }
 

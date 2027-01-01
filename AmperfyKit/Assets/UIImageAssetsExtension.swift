@@ -229,10 +229,13 @@ public struct AmperfyImage: Sendable {
   public static let instantMix = Self("point.3.filled.connected.trianglepath.dotted")
   public static let infinity = Self("infinity")
   public static let suggestions = Self("sparkles")
+  public static let djSets = Self("recordingtape")
+  public static let startOver = Self("arrow.counterclockwise")
   public static let suggestionReject = Self("hand.thumbsdown")
   public static let suggestionRemove = Self("minus.circle")
   public static let skipBackward10 = Self("gobackward.10")
   public static let skipBackward15 = Self("gobackward.15")
+  public static let skipBackward30 = Self("gobackward.30")
   public static let skipBackwardMenu = Self("gobackward")
   public static let skipForward10 = Self("goforward.10")
   public static let skipForward30 = Self("goforward.30")
@@ -372,6 +375,8 @@ extension UIImage {
   public static let instantMix = UIImage.create(systemName: AmperfyImage.instantMix.systemName)
   public static let infinity = UIImage.create(systemName: AmperfyImage.infinity.systemName)
   public static let suggestions = UIImage.create(systemName: AmperfyImage.suggestions.systemName)
+  public static let djSets = UIImage.create(systemName: AmperfyImage.djSets.systemName)
+  public static let startOver = UIImage.create(systemName: AmperfyImage.startOver.systemName)
   public static let suggestionReject = UIImage
     .create(systemName: AmperfyImage.suggestionReject.systemName)
   public static let suggestionRemove = UIImage
@@ -381,6 +386,8 @@ extension UIImage {
     .create(systemName: AmperfyImage.skipBackward10.systemName)
   public static let skipBackward15 = UIImage
     .create(systemName: AmperfyImage.skipBackward15.systemName)
+  public static let skipBackward30 = UIImage
+    .create(systemName: AmperfyImage.skipBackward30.systemName)
   public static let skipBackwardMenu = UIImage
     .create(systemName: AmperfyImage.skipBackwardMenu.systemName)
   public static let skipForward10 = UIImage

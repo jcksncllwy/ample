@@ -74,7 +74,7 @@ public class LibraryStorage: PlayableFileCachable {
     // Accounts are not going to get deleted
   ]
   private let log = OSLog(subsystem: "Amperfy", category: "LibraryStorage")
-  private var context: NSManagedObjectContext
+  private(set) var context: NSManagedObjectContext
   private let fileManager = CacheFileManager.shared
 
   public init(context: NSManagedObjectContext) {
@@ -1356,6 +1356,7 @@ public class LibraryStorage: PlayableFileCachable {
     fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
       getFetchPredicate(forAccount: account),
       getFetchPredicate(albumsDisplayFilter: .newest),
+      DJSet.albumExclusionPredicate,
     ])
     fetchRequest.fetchOffset = offset
     fetchRequest.fetchLimit = count
@@ -1383,6 +1384,7 @@ public class LibraryStorage: PlayableFileCachable {
       fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
         getFetchPredicate(forAccount: account),
         getFetchPredicate(onlyCachedAlbums: true),
+        DJSet.albumExclusionPredicate,
       ])
     } else {
       fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
@@ -1391,6 +1393,7 @@ public class LibraryStorage: PlayableFileCachable {
           AbstractLibraryEntityMO.excludeRemoteDeleteFetchPredicate,
           getFetchPredicate(onlyCachedAlbums: true),
         ]),
+        DJSet.albumExclusionPredicate,
       ])
     }
     let foundAlbums = try? context.fetch(fetchRequest)
@@ -1732,6 +1735,7 @@ public class LibraryStorage: PlayableFileCachable {
       getFetchPredicate(forAccount: account),
       SongMO.excludeServerDeleteUncachedSongsFetchPredicate,
       getFetchPredicate(onlyCachedSongs: onlyCached),
+      getOnlySongsPredicate(for: account),
     ])
     let foundSongs = try? context.fetch(fetchRequest)
     let songs = foundSongs?[randomPick: count].compactMap { Song(managedObject: $0) }
@@ -1761,6 +1765,7 @@ public class LibraryStorage: PlayableFileCachable {
     var predicates = [
       getFetchPredicate(forAccount: account),
       SongMO.excludeServerDeleteUncachedSongsFetchPredicate,
+      getOnlySongsPredicate(for: account),
     ]
     if let artist { predicates.append(getFetchPredicate(forArtist: artist)) }
     if onlyFavorites {
@@ -1803,6 +1808,7 @@ public class LibraryStorage: PlayableFileCachable {
       getFetchPredicate(forAccount: account),
       SongMO.excludeServerDeleteUncachedSongsFetchPredicate,
       members,
+      getOnlySongsPredicate(for: account),
     ])
     return ((try? context.fetch(fetchRequest)) ?? []).compactMap { row in
       guard let objectID = row[objectIDKey] as? NSManagedObjectID,

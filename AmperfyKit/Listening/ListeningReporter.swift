@@ -30,6 +30,7 @@ public final class ListeningReporter {
     let song: Song
     let account: AccountInfo
     let info: ListeningSong
+    let kind: TrackKind
     let startedAt: Date
     let startUptime: TimeInterval
     let isSuggested: Bool
@@ -207,6 +208,7 @@ public final class ListeningReporter {
       song: song,
       account: account,
       info: ListeningSong(song),
+      kind: song.trackKind,
       startedAt: clock.now(),
       startUptime: clock.uptime(),
       isSuggested: isSuggestedCB?(song) ?? false

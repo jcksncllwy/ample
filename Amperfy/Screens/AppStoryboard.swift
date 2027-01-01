@@ -111,6 +111,7 @@ enum AppStoryboard: String {
   func segueToDownloads(account: Account) -> UIViewController { DownloadsVC(account: account) }
   func segueToRadios(account: Account) -> UIViewController { RadiosVC(account: account) }
   func segueToSuggested(account: Account) -> UIViewController { SuggestedVC(account: account) }
+  func segueToDJSets(account: Account) -> UIViewController { DJSetsVC(account: account) }
   func segueToSongs(account: Account) -> UIViewController { SongsVC(account: account) }
   func segueToFavoriteSongs(account: Account)
     -> UIViewController { let songsVC = SongsVC(account: account)

@@ -44,6 +44,7 @@ public enum LibraryDisplayType: Int, CaseIterable, Sendable {
   case recentAlbums = 13
   case radios = 14
   case suggested = 15
+  case djSets = 16
 
   public static func createByDisplayName(name: String) -> LibraryDisplayType? {
     .allCases.first {
@@ -83,6 +84,8 @@ public enum LibraryDisplayType: Int, CaseIterable, Sendable {
       return "Radios"
     case .suggested:
       return "Suggested"
+    case .djSets:
+      return "Sets"
     }
   }
 
@@ -118,6 +121,8 @@ public enum LibraryDisplayType: Int, CaseIterable, Sendable {
       return UIImage.radio
     case .suggested:
       return UIImage.suggestions
+    case .djSets:
+      return UIImage.djSets
     }
   }
 }

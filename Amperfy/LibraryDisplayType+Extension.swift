@@ -71,6 +71,8 @@ extension LibraryDisplayType {
       return AppStoryboard.Main.segueToRadios(account: account)
     case .suggested:
       return AppStoryboard.Main.segueToSuggested(account: account)
+    case .djSets:
+      return AppStoryboard.Main.segueToDJSets(account: account)
     }
   }
 }

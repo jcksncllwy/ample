@@ -31,12 +31,14 @@ struct HomeItem: Hashable, @unchecked Sendable {
   /// so unchanged covers are not recreated (flicker) when a section is rebuilt.
   /// The section is part of the identity as an entity can show up in several sections.
   let id: String
+  let section: HomeSection
   var playableContainable: PlayableContainable
   /// Not part of the identity: a changed value only makes the cell reconfigure (no flicker),
   /// e.g. when a playlist cover gets created after the item was first shown.
   let artworkFingerprint: [NSManagedObjectID]
 
   init(section: HomeSection, playableContainable: PlayableContainable) {
+    self.section = section
     if let playlist = playableContainable as? Playlist {
       self.artworkFingerprint = playlist.managedObject.artworkItems.map(\.objectID)
     } else {
@@ -98,7 +100,18 @@ class HomeManager: NSObject {
       .getSetting(account.info).read.homeSections
   }
 
+  /// The ones to go on with first
+  func updateDJSets() {
+    guard orderedVisibleSections.contains(.djSets) else { return }
+    let (started, others) = AmperKit.shared.djSets.getSets(for: account, onlyCached: isOfflineMode)
+    data[.djSets] = (started + others).prefix(Self.sectionMaxItemCount).map {
+      HomeItem(section: .djSets, playableContainable: $0)
+    }
+    applySnapshotCB?()
+  }
+
   func createFetchController() {
+    updateDJSets()
     if orderedVisibleSections.contains(where: { $0 == .recentlyPlayedAlbums }) {
       albumsRecentlyPlayedFetchController = AlbumFetchedResultsController(
         coreDataCompanion: storage.main, account: account,

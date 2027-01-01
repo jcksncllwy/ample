@@ -312,7 +312,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
 
   func playPreviousOrReplay() {
     if shouldCurrentItemReplayedInsteadOfPrevious() {
-      perform(rewind: .restarted) { replayCurrentItem() }
+      perform(rewind: .restarted) { restartCurrentItem() }
     } else {
       playPrevious()
     }
@@ -329,9 +329,20 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
         play(playerIndex: PlayerIndex(queueType: .next, index: queueHandler.nextQueueCount - 1))
       }
     } else {
-      perform(rewind: .restarted) { replayCurrentItem() }
+      perform(rewind: .restarted) { restartCurrentItem() }
     }
   }
+
+  /// A set that starts anew would go on where the user has left it
+  private func restartCurrentItem() {
+    if isSetPlaying, backendAudioPlayer.canBeContinued {
+      backendAudioPlayer.seek(toSecond: 0)
+    } else {
+      replayCurrentItem()
+    }
+  }
+
+  private var isSetPlaying: Bool { currentlyPlaying?.isDJSet ?? false }
 
   // BackendAudioPlayerNotifiable
   func playNext() {
@@ -341,8 +352,11 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
     if nextPlayerIndex?.queueType == .prev { prepareNextRound() }
     if let nextPlayerIndex = nextPlayerIndex {
       play(playerIndex: nextPlayerIndex)
+    } else if isSetPlaying, userEnd != nil, backendAudioPlayer.canBeContinued {
+      // "Next" without a next one: it would be a long way back into the set
+      return
     } else if settings.user.isAutoplayEnabled,
-              currentlyPlaying?.isSong ?? false,
+              isAutoplayPossible,
               let autoplayFiller,
               !backendAudioPlayer.isOfflineMode {
       autoplayWait = .nextSong
@@ -358,7 +372,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   private func followSkip() {
     guard let vibe, let reporter, let userEnd else { return }
     updateReporter()
-    guard let play = reporter.current else { return }
+    guard let play = reporter.current, play.kind == .song else { return }
     vibe.didEnd(play, end: reporter.getEnd(of: play, userEnd.end))
     vibe.willPlayNext()
   }
@@ -411,6 +425,16 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
 
   // MARK: - Autoplay
 
+  /// After a set nothing plays by itself, and a skit or an interview says nothing about what fits.
+  private var isAutoplayPossible: Bool {
+    guard let song = currentlyPlaying?.asSong else { return false }
+    return switch song.trackKind {
+    case .song: true
+    case .djSet: false
+    case .other: song.account.map { autoplayFiller?.hasListenedSongs(of: $0) ?? false } ?? false
+    }
+  }
+
   private func prepareAutoplay(for playable: AbstractPlayable) {
     autoplayWait = .no
     if autoplayQueuedIds.contains(playable.objectID), !queueHandler.contextName.isEmpty {
@@ -422,7 +446,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
     if let trackedSong, !listeningTracker.isListened {
       autoplayFiller?.markAsSkipped(trackedSong)
     }
-    trackedSong = playable.asSong
+    trackedSong = playable.trackKind == .song ? playable.asSong : nil
     listeningTracker = AutoplayListeningTracker()
     isAutoplayRefillTried = false
   }
@@ -436,20 +460,22 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
 
   /// Called about once per second while playing
   private func updateAutoplay() {
-    guard let autoplayFiller, let trackedSong, trackedSong == currentlyPlaying else { return }
+    guard let autoplayFiller, let currentSong = currentlyPlaying?.asSong else { return }
     let elapsedTime = backendAudioPlayer.elapsedTime
     let duration = backendAudioPlayer.duration
-    if listeningTracker.update(elapsedTime: elapsedTime, duration: duration) {
+    if let trackedSong, trackedSong == currentSong,
+       listeningTracker.update(elapsedTime: elapsedTime, duration: duration) {
       autoplayFiller.markAsListened(trackedSong)
     }
     removeAutoplaySongsIfDisabled()
 
     guard settings.user.isAutoplayEnabled, !backendAudioPlayer.isOfflineMode,
-          playerStatus.repeatMode == .off, !isAutoplayRefillTried else { return }
+          playerStatus.repeatMode == .off, !isAutoplayRefillTried, isAutoplayPossible
+    else { return }
     // Wait until it is clear whether the current song is a seed, unless there is no time for it
     let upcomingCount = queueHandler.userQueueCount + queueHandler.nextQueueCount
     let isLastChance = duration > 0 && duration - elapsedTime < AutoplayRules.lastChanceSeconds
-    let hasOtherSeeds = trackedSong.account.map { autoplayFiller.hasListenedSongs(of: $0) } ?? false
+    let hasOtherSeeds = currentSong.account.map { autoplayFiller.hasListenedSongs(of: $0) } ?? false
     if upcomingCount <= AutoplayRules.refillThreshold && listeningTracker.isListened ||
       upcomingCount == 0 && (hasOtherSeeds || isLastChance) {
       refillQueueByAutoplay()
@@ -480,7 +506,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
     // settings and queue could have been changed since the refill has been started
     let upcomingCount = queueHandler.userQueueCount + queueHandler.nextQueueCount
     if !songs.isEmpty, settings.user.isAutoplayEnabled, !backendAudioPlayer.isOfflineMode,
-       currentlyPlaying?.isSong ?? false, upcomingCount <= AutoplayRules.refillThreshold {
+       isAutoplayPossible, upcomingCount <= AutoplayRules.refillThreshold {
       queueHandler.appendAutoplaySongs(songs)
       autoplayFiller?.markAsSuggested(songs)
       autoplayQueuedIds.formUnion(songs.map { $0.objectID })
@@ -606,7 +632,8 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       }
     }
 
-    if let playable = currentlyPlaying,
+    // a set has a better memory of its own (`DJSetResumer`)
+    if let playable = currentlyPlaying, !playable.isDJSet,
        playable.playProgress > 0,
        playable
        .isPodcastEpisode ||

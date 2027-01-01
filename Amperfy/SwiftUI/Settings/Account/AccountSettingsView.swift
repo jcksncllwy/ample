@@ -114,6 +114,7 @@ struct AccountSettingsView: View {
     }
 
     appDelegate.player.reporter?.logout(accountInfo)
+    AmperKit.shared.djSets.logout(accountInfo)
     // delete cached files
     CacheFileManager.shared.deleteAccountCache(accountInfo: accountInfo)
     // reset login credentials -> at new start the login view is presented to auth and resync library

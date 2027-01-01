@@ -146,7 +146,7 @@ public struct AlbumSyncTarget: Sendable {
 
 // MARK: - LibrarySyncer
 
-public protocol LibrarySyncer: Sendable {
+public protocol LibrarySyncer: DJSetServer {
   @MainActor
   func syncInitial(statusNotifyier: SyncCallbacks?) async throws
   @MainActor

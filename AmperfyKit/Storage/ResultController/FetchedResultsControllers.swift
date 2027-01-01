@@ -698,6 +698,7 @@ public class AlbumFetchedResultsController: CachedFetchedResultsController<Album
         AbstractLibraryEntityMO.excludeRemoteDeleteFetchPredicate,
         coreDataCompanion.library.getFetchPredicate(onlyCachedAlbums: true),
       ]),
+      DJSet.albumExclusionPredicate,
     ])
     fetchRequest.relationshipKeyPathsForPrefetching = AlbumMO.relationshipKeyPathsForPrefetching
     fetchRequest.returnsObjectsAsFaults = false
