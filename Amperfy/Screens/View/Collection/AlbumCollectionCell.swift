@@ -40,23 +40,41 @@ class AlbumCollectionCell: BasicCollectionCell {
   /// The short labels below the artwork stop growing beyond this text size
   static let maxContentSizeCategory: UIContentSizeCategory = .extraExtraExtraLarge
 
-  /// Height below the artwork that a layout reserves for the labels: `defaultHeight` at the
-  /// default text size, scaled for the given traits
-  static func labelAreaHeight(
-    for traits: UITraitCollection,
-    defaultHeight: CGFloat = 45.0
+  private static let textSpacing: CGFloat = 1.0
+
+  /// Height below the artwork that a layout reserves for the labels
+  /// - Parameter padding: room above and below the artwork
+  static func labelAreaHeight(for traits: UITraitCollection, padding: CGFloat = 9.0) -> CGFloat {
+    textHeight(for: traits) + padding
+  }
+
+  /// Height of the title and subtitle
+  private static func textHeight(for traits: UITraitCollection) -> CGFloat {
+    #if targetEnvironment(macCatalyst)
+      TextScaling.scaledValue(38.0, compatibleWith: traits, maximum: maxContentSizeCategory)
+    #else
+      // the styles of the xib
+      let styles: [UIFont.TextStyle] = traits.horizontalSizeClass == .regular
+        ? [.body, .subheadline] : [.callout, .footnote]
+      return textHeight(of: styles, spacing: textSpacing, for: traits)
+    #endif
+  }
+
+  /// Height of one line each. The fonts are asked, because a line can be much higher than the text
+  /// size, depending on the version of iOS and the languages of the user.
+  static func textHeight(
+    of styles: [UIFont.TextStyle],
+    spacing: CGFloat,
+    for traits: UITraitCollection
   )
     -> CGFloat {
-    scaledHeight(defaultHeight, for: traits)
-  }
-
-  /// Height of the title and subtitle (36pt, 38pt in regular width at the default text size)
-  private static func textHeight(for traits: UITraitCollection) -> CGFloat {
-    scaledHeight(traits.horizontalSizeClass == .regular ? 38.0 : 36.0, for: traits)
-  }
-
-  private static func scaledHeight(_ height: CGFloat, for traits: UITraitCollection) -> CGFloat {
-    TextScaling.scaledValue(height, compatibleWith: traits, maximum: maxContentSizeCategory)
+    let wanted = traits.preferredContentSizeCategory
+    let size = wanted > maxContentSizeCategory ? maxContentSizeCategory : wanted
+    let sizeTraits = UITraitCollection(preferredContentSizeCategory: size)
+    return styles.reduce(spacing * CGFloat(styles.count - 1)) {
+      $0 + UIFont.preferredFont(forTextStyle: $1, compatibleWith: sizeTraits).lineHeight
+        .rounded(.up)
+    }
   }
 
   override func awakeFromNib() {
@@ -64,6 +82,9 @@ class AlbumCollectionCell: BasicCollectionCell {
     // This must be called in Main thread
     MainActor.assumeIsolated {
       maximumContentSizeCategory = Self.maxContentSizeCategory
+      #if !targetEnvironment(macCatalyst)
+        textStackView.spacing = Self.textSpacing
+      #endif
       let heightConstraint = textStackView.heightAnchor
         .constraint(equalToConstant: Self.textHeight(for: traitCollection))
       heightConstraint.isActive = true

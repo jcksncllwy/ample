@@ -25,6 +25,15 @@ final class DJSetCollectionCell: UICollectionViewCell {
   private let titleLabel = UILabel()
   private let artistLabel = UILabel()
   private let progress = DJSetProgressView(textStyle: .footnote)
+  private static let textInset: CGFloat = 6.0
+  private static let textSpacing: CGFloat = 1.0
+
+  /// Height below the artwork
+  static func labelAreaHeight(for traits: UITraitCollection) -> CGFloat {
+    textInset + AlbumCollectionCell.textHeight(
+      of: [.subheadline, .footnote, .footnote], spacing: textSpacing, for: traits
+    )
+  }
 
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -36,7 +45,7 @@ final class DJSetCollectionCell: UICollectionViewCell {
     let labels = UIStackView(arrangedSubviews: [titleLabel, artistLabel, progress])
     labels.axis = .vertical
     labels.alignment = .leading
-    labels.spacing = 1
+    labels.spacing = Self.textSpacing
     for view in [artwork, labels] {
       view.translatesAutoresizingMaskIntoConstraints = false
       contentView.addSubview(view)
@@ -46,7 +55,7 @@ final class DJSetCollectionCell: UICollectionViewCell {
       artwork.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
       artwork.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
       artwork.heightAnchor.constraint(equalTo: artwork.widthAnchor),
-      labels.topAnchor.constraint(equalTo: artwork.bottomAnchor, constant: 6),
+      labels.topAnchor.constraint(equalTo: artwork.bottomAnchor, constant: Self.textInset),
       labels.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
       labels.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
     ])

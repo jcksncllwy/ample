@@ -164,10 +164,9 @@ final class HomeVC: UICollectionViewController {
       let item = NSCollectionLayoutItem(layoutSize: itemSize)
 
       // Group: fixed width to show large image; height fits image + labels for the text size
-      let labelAreaHeight = AlbumCollectionCell.labelAreaHeight(
-        for: environment.traitCollection,
-        defaultHeight: sectionIndex == setsPlace.sectionIndex ? 72.0 : 50.0
-      )
+      let labelAreaHeight = sectionIndex == setsPlace.sectionIndex
+        ? DJSetCollectionCell.labelAreaHeight(for: environment.traitCollection)
+        : AlbumCollectionCell.labelAreaHeight(for: environment.traitCollection, padding: 14.0)
       let groupSize = NSCollectionLayoutSize(
         widthDimension: .absolute(itemWidth),
         heightDimension: .absolute(itemWidth + labelAreaHeight)
