@@ -106,12 +106,14 @@ final class VibePlayerTest: VibeTestCase {
     XCTAssertEqual([currentId] + upcoming.filter { expected.contains($0) }, expected)
   }
 
+  /// The first song of the vibe changes the next one already: VibeDiscoveryTest
   func testFinished_LeadsToTheSameGroup_FromTheFourthOn() async {
     await startMagic()
     let group = currentGroup
+    await finish()
     let before = upcoming
     await finish()
-    XCTAssertEqual(hows.first, .finished)
+    XCTAssertEqual(hows.prefix(2), [.finished, .finished])
     XCTAssertEqual([currentId] + upcoming.prefix(3), Array(before.prefix(4)))
     let songs = groups(upcoming.dropFirst(3).filter { !$0.hasPrefix("s") }.prefix(8))
     XCTAssertGreaterThanOrEqual(songs.count { String($0) == group }, 5, "\(group): \(songs)")

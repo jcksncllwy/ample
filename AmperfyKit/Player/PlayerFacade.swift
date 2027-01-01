@@ -385,7 +385,9 @@ class PlayerFacadeImpl: PlayerFacade {
     }
     vibe?.onReordered = { [weak musicPlayer] in musicPlayer?.notifyPlaylistUpdated() }
     reporter?.onStarted = { [weak vibe, weak musicPlayer] in
-      vibe?.didStart($0, isChosen: musicPlayer?.isSongTapped ?? false)
+      vibe?.didStart(
+        $0, isChosen: musicPlayer?.isSongTapped ?? false, rewind: musicPlayer?.rewind
+      )
     }
     reporter?.onEnded = { [weak vibe] in vibe?.didEnd($0, end: $1) }
     guard let reporter, let favorites else {

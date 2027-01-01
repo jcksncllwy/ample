@@ -28,6 +28,16 @@ struct VibeSession: Codable, Equatable {
     case disliked
   }
 
+  /// What "Previous" has done. It says what the user wants to hear, but only to the vibe.
+  enum Rewind {
+    /// The playing song starts again
+    case restarted
+    /// To the song before
+    case wentBack
+    /// To a song that has not been played yet: from the first song of a repeated queue to the last
+    case leftOnly
+  }
+
   /// What the user has said during a play. It can be taken back, whatever came after it.
   fileprivate struct Statement: Codable, Equatable {
     let id: String
@@ -46,16 +56,39 @@ struct VibeSession: Codable, Equatable {
     fileprivate var statements = [Statement]()
     /// Nil while it is playing
     fileprivate(set) var end: VibeHow?
+    // Nil means no: sessions saved by older versions don't have these
+
+    /// Enough of it was heard, and it may still be playing
+    fileprivate(set) var isHeard: Bool?
+    /// "Previous" has led here, and the user has stayed
+    fileprivate(set) var isRewound: Bool?
+    /// The skip of this play was taken back by going back to the song
+    fileprivate(set) var isTakenBack: Bool?
+    /// The play whose skip this one has taken back
+    fileprivate var takesBack: String?
+    /// The user went on to the song before
+    fileprivate(set) var isLeft: Bool?
+    /// Played before Magic Shuffle was switched on
+    fileprivate(set) var isBefore: Bool?
 
     /// Only the strongest counts, and the later one of two opinions
     var how: VibeHow {
       switch statements.last?.opinion {
-      case .liked: .liked
+      case .liked: return .liked
       // says more than any press of "Next", and more than hearing the song to its end
-      case .disliked: .skipped
-      case nil: end == .finished ? .finished : isChosen ? .chosen : end ?? .other
+      case .disliked: return .skipped
+      case nil: break
       }
+      if end == .finished || isHeard == true { return isRewound == true ? .liked : .finished }
+      if isLeft == true { return .other }
+      if isChosen { return .chosen }
+      // unlike a heart, it doesn't last if the song is skipped after all
+      if isRewound == true, end != .skipped { return .liked }
+      return isTakenBack == true ? .other : end ?? .other
     }
+
+    /// For the vibe. What was heard before its discovery doesn't count.
+    var steeringHow: VibeHow { isBefore == true ? .other : how }
   }
 
   /// The last ones, oldest first
@@ -127,8 +160,10 @@ struct VibeSession: Codable, Equatable {
   // MARK: Plays
 
   mutating func didStart(
-    id: String, key: String, artists: Set<String>, title: String, isChosen: Bool
+    id: String, key: String, artists: Set<String>, title: String, isChosen: Bool,
+    rewind: Rewind? = nil
   ) {
+    let skip = prepare(rewind, to: key)
     if let last = plays.last, last.end == nil {
       if last.key == key {
         // the app was closed in the middle of the song
@@ -137,12 +172,47 @@ struct VibeSession: Codable, Equatable {
       }
       plays[plays.count - 1].end = .other
     }
-    plays.append(Play(id: id, key: key, artists: artists, title: title, isChosen: isChosen))
+    var play = Play(id: id, key: key, artists: artists, title: title, isChosen: isChosen)
+    if rewind == .restarted || rewind == .wentBack { play.isRewound = true }
+    play.takesBack = skip
+    plays.append(play)
     let surplus = plays.count - VibeRules.savedPlays
     if surplus > 0 {
       plays.removeFirst(surplus)
       olderCount += surplus
     }
+  }
+
+  /// Only the song where the user stays counts, and only once
+  /// - Returns: the play whose skip is taken back
+  private mutating func prepare(_ rewind: Rewind?, to key: String) -> String? {
+    guard let rewind, let left = plays.last?.key else { return nil }
+    for index in plays.indices.reversed().prefix(while: { plays[$0].key == left }) {
+      plays[index].isRewound = nil
+      guard rewind != .restarted else { continue }
+      plays[index].isLeft = true
+      // the user has only passed through: the skip of before counts again
+      if let skip = plays[index].takesBack, let skipIndex = getIndex(of: skip) {
+        plays[skipIndex].isTakenBack = nil
+      }
+      plays[index].takesBack = nil
+    }
+    guard rewind == .wentBack, let index = plays.lastIndex(where: { $0.key == key }),
+          plays[index].end == .skipped else { return nil }
+    plays[index].isTakenBack = true
+    return plays[index].id
+  }
+
+  /// Enough was heard, and the song plays on
+  mutating func didHear(id: String) {
+    guard let index = getIndex(of: id) else { return }
+    plays[index].isHeard = true
+  }
+
+  /// Only the playing song and what comes after it counts from now on
+  mutating func startDiscovery() {
+    let end = plays.last?.end == nil ? plays.count - 1 : plays.count
+    for index in plays.indices.prefix(max(end, 0)) { plays[index].isBefore = true }
   }
 
   mutating func didEnd(id: String, how: VibeHow) {

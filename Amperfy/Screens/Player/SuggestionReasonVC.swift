@@ -150,7 +150,8 @@ final class SuggestionReasonVC: UIViewController {
     stackView.addArrangedSubview(createReason())
     if entry.listensToKeep > 0 {
       stackView.addArrangedSubview(createMeter(
-        text: "Full listens. Kept after \(entry.listensToKeep)",
+        text: entry.listensToKeep == 1 ? "Kept after one full listen" :
+          "Full listens. Kept after \(entry.listensToKeep)",
         count: entry.listens, total: entry.listensToKeep, color: .systemBlue
       ))
     }

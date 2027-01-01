@@ -233,6 +233,7 @@
 		A0AA30034A949F8E29EEDC71 /* steer-cases.json in Resources */ = {isa = PBXBuildFile; fileRef = A0AA30037B39DC8861337EE7 /* steer-cases.json */; };
 		A0AA3003F8AAD31CF6EF3753 /* VibeSessionTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA30031EFAAA7642B601C5 /* VibeSessionTest.swift */; };
 		A0AA30032FE924987035667B /* VibePlayerTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA30031DA75127D18FC944 /* VibePlayerTest.swift */; };
+		A0AA30033393F71B94F8CFC7 /* VibeDiscoveryTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA3003DF5C1C3AED4B0611 /* VibeDiscoveryTest.swift */; };
 		A0AA3003B836C51664BDC040 /* VibeListTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA30034C29B825B96796B3 /* VibeListTest.swift */; };
 		A0AA3003F5E3645C5A72F66B /* VibeQueueTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA30034849E899950D0964 /* VibeQueueTest.swift */; };
 		A0AA30030CB2BF7772FFA2C7 /* QueueReorderingTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AA3003C7BE779C3CE3A342 /* QueueReorderingTest.swift */; };
@@ -742,6 +743,7 @@
 		A0AA30037B39DC8861337EE7 /* steer-cases.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "steer-cases.json"; sourceTree = "<group>"; };
 		A0AA30031EFAAA7642B601C5 /* VibeSessionTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeSessionTest.swift; sourceTree = "<group>"; };
 		A0AA30031DA75127D18FC944 /* VibePlayerTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibePlayerTest.swift; sourceTree = "<group>"; };
+		A0AA3003DF5C1C3AED4B0611 /* VibeDiscoveryTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeDiscoveryTest.swift; sourceTree = "<group>"; };
 		A0AA30034C29B825B96796B3 /* VibeListTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeListTest.swift; sourceTree = "<group>"; };
 		A0AA30034849E899950D0964 /* VibeQueueTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VibeQueueTest.swift; sourceTree = "<group>"; };
 		A0AA3003C7BE779C3CE3A342 /* QueueReorderingTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueReorderingTest.swift; sourceTree = "<group>"; };
@@ -1782,6 +1784,7 @@
 				A0AA30037B39DC8861337EE7 /* steer-cases.json */,
 				A0AA30031EFAAA7642B601C5 /* VibeSessionTest.swift */,
 				A0AA30031DA75127D18FC944 /* VibePlayerTest.swift */,
+				A0AA3003DF5C1C3AED4B0611 /* VibeDiscoveryTest.swift */,
 				A0AA30034C29B825B96796B3 /* VibeListTest.swift */,
 				A0AA30034849E899950D0964 /* VibeQueueTest.swift */,
 				A0AA3003C7BE779C3CE3A342 /* QueueReorderingTest.swift */,
@@ -3214,6 +3217,7 @@
 				A0AA3003400B3766DA90CC76 /* VibeSteeringTest.swift in Sources */,
 				A0AA3003F8AAD31CF6EF3753 /* VibeSessionTest.swift in Sources */,
 				A0AA30032FE924987035667B /* VibePlayerTest.swift in Sources */,
+				A0AA30033393F71B94F8CFC7 /* VibeDiscoveryTest.swift in Sources */,
 				A0AA3003B836C51664BDC040 /* VibeListTest.swift in Sources */,
 				A0AA3003F5E3645C5A72F66B /* VibeQueueTest.swift in Sources */,
 				A0AA30030CB2BF7772FFA2C7 /* QueueReorderingTest.swift in Sources */,

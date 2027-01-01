@@ -72,6 +72,8 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   weak var vibe: VibeQueue?
   /// The song that starts now is the very one the user has tapped
   private(set) var isSongTapped = false
+  /// The song that starts now does so because of "Previous"
+  private(set) var rewind: VibeSession.Rewind?
   /// The last play of a repeated queue, once the next round has got its order
   private var playBeforeNextRound: String?
   var reporter: ListeningReporter?
@@ -123,6 +125,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
       guard !self.isShouldPauseAfterFinishedPlaying else { return nil }
       guard self.playerStatus.repeatMode != .single else { return nil }
       guard let nextPlayerIndex = self.nextPlayerIndex else { return nil }
+      guard nextPlayerIndex.queueType == .user || !self.isNextSongOpen() else { return nil }
       if nextPlayerIndex.queueType == .prev { self.prepareNextRound() }
       return self.queueHandler.getPlayable(at: nextPlayerIndex)
     }
@@ -211,6 +214,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   // BackendAudioPlayerNotifiable
   func didItemFinishedPlaying() {
     reporter?.didFinish()
+    vibe?.didFinishSong()
     if let trackedSong, trackedSong == currentlyPlaying, listeningTracker.finish() {
       autoplayFiller?.markAsListened(trackedSong)
     }
@@ -294,9 +298,21 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
     insertIntoPlayer(playable: playable)
   }
 
+  /// For the vibe: whoever presses "Previous" wants to hear the song that plays then
+  private func perform(rewind: VibeSession.Rewind, _ action: () -> ()) {
+    updateReporter()
+    let isPressed = userEnd?.end == .previous && userEnd?.control != .siri
+    // at a failed song or in the morning it is no opinion, and starting a stopped song is none
+    let isOpinion = reporter?.current.map { reporter?.getEnd(of: $0, .previous) == .previous }
+      ?? (rewind != .restarted)
+    self.rewind = isPressed && isOpinion ? rewind : nil
+    action()
+    self.rewind = nil
+  }
+
   func playPreviousOrReplay() {
     if shouldCurrentItemReplayedInsteadOfPrevious() {
-      replayCurrentItem()
+      perform(rewind: .restarted) { replayCurrentItem() }
     } else {
       playPrevious()
     }
@@ -305,11 +321,15 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   // BackendAudioPlayerNotifiable
   func playPrevious() {
     if queueHandler.prevQueueCount > 0 {
-      play(playerIndex: PlayerIndex(queueType: .prev, index: queueHandler.prevQueueCount - 1))
+      perform(rewind: .wentBack) {
+        play(playerIndex: PlayerIndex(queueType: .prev, index: queueHandler.prevQueueCount - 1))
+      }
     } else if playerStatus.repeatMode == .all, queueHandler.nextQueueCount > 0 {
-      play(playerIndex: PlayerIndex(queueType: .next, index: queueHandler.nextQueueCount - 1))
+      perform(rewind: .leftOnly) {
+        play(playerIndex: PlayerIndex(queueType: .next, index: queueHandler.nextQueueCount - 1))
+      }
     } else {
-      replayCurrentItem()
+      perform(rewind: .restarted) { replayCurrentItem() }
     }
   }
 
@@ -341,6 +361,41 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
     guard let play = reporter.current else { return }
     vibe.didEnd(play, end: reporter.getEnd(of: play, userEnd.end))
     vibe.willPlayNext()
+  }
+
+  /// A song that ends the discovery decides which one comes next
+  private func followListening() {
+    guard let vibe, let play = reporter?.current else { return }
+    if vibe.didListen(to: play) { notifyPlaylistUpdated() }
+  }
+
+  /// Whether the next song may still change, so that it is too early to preload it
+  private func isNextSongOpen() -> Bool {
+    guard let vibe else { return false }
+    updateReporter()
+    followListening()
+    guard let play = reporter?.current else { return false }
+    let remaining = backendAudioPlayer.duration - backendAudioPlayer.elapsedTime
+    return vibe.isNextSongOpen(during: play, remaining: remaining)
+  }
+
+  /// What should be on the device as soon as possible, the most urgent first. In a discovery these are
+  /// not the next songs of the queue: one comes if this one is skipped, another if it is heard.
+  /// - Returns: nil if the queue knows what comes next
+  func getSongsToPrepare() -> [AbstractPlayable]? {
+    guard let vibe, let play = reporter?.current, queueHandler.nextQueueCount > 0
+    else { return nil }
+    let duration = backendAudioPlayer.duration
+    // before the start, the position still belongs to the song before
+    let remaining = duration > 0 && backendAudioPlayer.canBeContinued ?
+      duration - backendAudioPlayer.elapsedTime : .infinity
+    guard let forecast = vibe.getForecast(during: play, remaining: remaining) else { return nil }
+    if queueHandler.userQueueCount > 0 {
+      return [queueHandler.getUserQueueItem(at: 0)].compactMap { $0 }
+    }
+    let songs = playerStatus.repeatMode == .single ? [forecast.skipped] :
+      [forecast.skipped, forecast.heard]
+    return songs.compactMap { $0 }
   }
 
   /// Before the first song of the next round is preloaded: its order has to be known by then
@@ -563,6 +618,7 @@ public class AudioPlayer: NSObject, BackendAudioPlayerNotifiable {
   // BackendAudioPlayerNotifiable
   func didElapsedTimeChange() {
     updateReporter()
+    followListening()
     notifyElapsedTimeChanged()
     updateAutoplay()
     if let currentItem = currentlyPlaying {

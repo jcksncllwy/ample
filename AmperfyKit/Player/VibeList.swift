@@ -67,7 +67,12 @@ final class VibeList {
 
   private let file: URL
   private let loadCB: (AccountInfo, VibeListRequest) async -> [VibeListSong]
-  private var members: Members?
+  private var members: Members? {
+    didSet { revision += 1 }
+  }
+
+  /// Another one after every change
+  private(set) var revision = 0
   /// Each queue has another one
   private var number = 0
   private(set) var loading: Task<(), Never>?

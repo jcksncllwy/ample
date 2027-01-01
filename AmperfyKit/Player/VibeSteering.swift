@@ -29,13 +29,14 @@ enum VibeRules {
   static let finishedWeight = 1.0
   static let likedWeight = 2.0
   static let chosenWeight = 1.0
-  /// What the vibe is still worth after the first skip in a row, the second, the third and any later
-  /// one. A finished, liked or chosen song ends the row, others neither count nor end it.
-  static let skipCosts = [0.65, 0.15, 0.3]
-  /// So many skips in a row leave the vibe
-  static let leaves = 2
-  /// And so many skipped songs, the latest, are then kept away from
-  static let shunned = 5
+  /// The first song of a vibe counts like a heart, also if it was only heard to its end
+  static let firstWeight = 2.0
+  /// So many songs heard since the last skip make a settled vibe. It forgives one skip more than a
+  /// new one.
+  static let settled = 5
+  /// What is left of a settled vibe after the first skip, the second, the third. A new one starts at
+  /// the second number. With nothing left it is over.
+  static let hold = [0.9, 0.65, 0.0]
   /// How strongly a skipped song pushes away, next to a full vibe
   static let push = 0.3
   /// What is left of that after each song that follows
@@ -47,7 +48,7 @@ enum VibeRules {
 
   // How much to choose from
 
-  /// Part of the queue when something was skipped and nothing finished
+  /// Part of the queue without a vibe
   static let widest = 0.5
   /// How fast it gets narrower as the vibe settles
   static let tighten = 3.0
@@ -89,6 +90,10 @@ enum VibeRules {
   static let finishedPart = 0.9
   /// "Next" before this part of a song means "not this sound"
   static let skippedPart = 0.5
+  /// So much time the player needs to get the next song ready without a gap
+  static let preloadSeconds = 5.0
+  /// The same if it is on the device
+  static let cachedPreloadSeconds = 2.0
 }
 
 // MARK: - VibeLimits
@@ -120,7 +125,7 @@ struct VibeSong: Equatable, Sendable {
 enum VibeHow: String, Codable, Sendable {
   /// Heard to the end, or nearly
   case finished
-  /// Got a heart, however far it came
+  /// Got a heart, however far it came. Or "Previous" has brought the song back.
   case liked
   /// The user picked this very song
   case chosen
@@ -135,12 +140,14 @@ enum VibeHow: String, Codable, Sendable {
 /// Which songs come next, by how the last ones went.
 ///
 /// A pure function without clock or dice: the luck is in the turns that the shuffle has given.
-/// The vibe is the average sound of what was finished, liked or chosen, the latest counting most,
-/// minus what was just skipped. The more was heard to the end in a row, the narrower the part of
-/// the queue to choose from. In that part, the lowest turn comes next. Two skips in a row leave the
-/// vibe: what is close to it or to a skipped song is left out, and all others come by turn. That
-/// means "not this", not "the opposite". It works on the whole list, not only on the songs the
-/// player has queued: the more there are, the better they fit.
+/// At first there is no vibe: that is the discovery. Songs come by turn, without those close to a
+/// skipped one. That means "not this", not "the opposite". The first song that is finished, liked or
+/// chosen sets the vibe.
+/// The vibe is the average sound of what was finished, liked or chosen since then, the latest
+/// counting most, minus what was just skipped. The stronger it is, the narrower the part of the queue
+/// to choose from. In that part, the lowest turn comes next. Skips in a row leave the vibe, later if
+/// more was heard before, and a new discovery begins. It works on the whole list, not only on the
+/// songs the player has queued: the more there are, the better they fit.
 enum VibeSteering {
   struct Upcoming: Sendable {
     let song: VibeSong
@@ -208,7 +215,7 @@ enum VibeSteering {
     for index in keep ..< end {
       let isSuggested = queue[index].isSuggested
       let place = olderCount + played.count + index
-      let isWandering = !(isSkipped && index == 0) &&
+      let isWandering = !((isSkipped || vibe.isNew) && index == 0) &&
         place % VibeRules.wanderEvery == VibeRules.wanderEvery - 1
       let choice = Choice(
         candidates: queued,
@@ -216,13 +223,15 @@ enum VibeSteering {
         place: place,
         strength: vibe.strength,
         isWandering: isWandering,
-        least: isSuggested ? VibeRules.atLeastSuggestions : VibeRules.atLeast,
+        // right after the song that set the vibe, the third best of the few can already be off
+        least: isSuggested ? (vibe.isNew && index == 0 ? 1 : VibeRules.atLeastSuggestions) :
+          VibeRules.atLeast,
         limits: limits
       )
       let pool = isSuggested ? suggestions : songs
       // following a vibe, only the very next song has to stay away from the skipped one
       let position = choice.choose(
-        from: pool, awayFrom: index == 0 || vibe.direction == nil ? vibe.shunned.count : 0
+        from: pool, awayFrom: index == 0 || !vibe.isFound ? vibe.shunned.count : 0
       )
       let chosen = pool[position].index
       if isSuggested { suggestions.remove(at: position) } else { songs.remove(at: position) }
@@ -243,7 +252,11 @@ enum VibeSteering {
   // MARK: The vibe
 
   struct Vibe {
-    /// A song fits the better, the larger its dot product with this. Nil if nothing is known.
+    /// Without it, this is a discovery
+    var isFound = false
+    /// The last song has set it
+    var isNew = false
+    /// A song fits the better, the larger its dot product with this
     var direction: [Double]?
     /// From 0 to 1
     var strength = 0.0
@@ -251,58 +264,99 @@ enum VibeSteering {
     var shunned = [[Double]]()
   }
 
+  /// What so many skips in a row leave of a vibe, from 1 to 0, if so many songs were heard before
+  static func getHold(settled: Int, skips: Int) -> Double {
+    guard skips > 0 else { return 1 }
+    let heard = min(max(settled, 1), VibeRules.settled) - 1
+    let place = Double(skips) - Double(heard) / Double(VibeRules.settled - 1)
+    guard place < Double(VibeRules.hold.count - 1) else { return 0 }
+    let index = Int(place)
+    let (first, second) = (VibeRules.hold[index], VibeRules.hold[index + 1])
+    return first + (second - first) * (place - Double(index))
+  }
+
   static func getVibe(of played: [Played]) -> Vibe {
-    let recent = played.suffix(VibeRules.memory)
-    // for every song: how many skips in a row up to it
-    var rows = [Int]()
-    for play in recent {
-      let row = rows.last ?? 0
-      rows.append(play.how == .skipped ? row + 1 : getWeight(play.how) != nil ? 0 : row)
-    }
-
-    var pull = [Double]()
-    var push = [Double]()
+    // what makes the vibe. Nothing in a discovery.
+    var songs = [(weight: Double, vector: [Double]?)]()
+    var pushes = [(weight: Double, vector: [Double])]()
+    // in a discovery: what was skipped, the latest first, and the vibe that was left
     var shunned = [[Double]]()
-    var worth = 1.0
-    var left = 1.0
-    var strength = 0.0
-    // what the skips have left of the vibe
-    var hold: Double?
-    for (play, row) in zip(recent, rows).reversed() {
+    var old: [Double]?
+    // songs heard since the last skip, and the skips in a row
+    var settled = 0
+    var row = 0
+    var skipped = [[Double]]()
+    var isNew = false
+
+    for play in played.suffix(VibeRules.memory) {
+      let vector = getVector(play.song)
+      isNew = false
+      for index in pushes.indices { pushes[index].weight *= VibeRules.pushFade }
       if let weight = getWeight(play.how) {
-        strength += weight * worth
-        if let vector = getVector(play.song) {
-          hold = hold ?? worth
-          add(vector, times: weight * worth, to: &pull)
+        if !songs.isEmpty {
+          let left = getHold(settled: settled, skips: row) * VibeRules.fade
+          for index in songs.indices { songs[index].weight *= left }
+          songs.append((weight, vector))
+          settled = (row > 0 ? 0 : settled) + (play.how == .chosen ? 0 : 1)
+          row = 0
+          skipped.removeAll()
+        } else if vector != nil {
+          songs = [(play.how == .chosen ? weight : VibeRules.firstWeight, vector)]
+          isNew = true
+          settled = play.how == .chosen ? 0 : 1
+          row = 0
+          skipped.removeAll()
+          shunned.removeAll()
+          old = nil
         }
-        worth *= VibeRules.fade
       } else if play.how == .skipped {
-        if let vector = getVector(play.song) {
-          add(vector, times: -VibeRules.push * left, to: &push)
-          if strength == 0 { shunned.append(vector) }
+        if !songs.isEmpty {
+          row += 1
+          let left = getHold(settled: settled, skips: row)
+          if let vector {
+            skipped.insert(vector, at: 0)
+            let part = min(1, (1 - left) / (1 - VibeRules.hold[1]))
+            pushes.append((-VibeRules.push * part, vector))
+          }
+          if left == 0 {
+            old = getMiddle(of: songs)
+            songs.removeAll()
+            shunned = skipped
+          }
+        } else if let vector {
+          pushes.append((-VibeRules.push, vector))
+          shunned.insert(vector, at: 0)
         }
-        worth *= VibeRules.skipCosts[min(row, VibeRules.skipCosts.count) - 1]
       }
-      left *= VibeRules.pushFade
     }
 
-    let middle = getUnit(pull)
-    if let row = rows.last, row >= VibeRules.leaves {
+    guard !songs.isEmpty else {
       // the latest skipped song is the most important one, then the vibe
-      var sounds = Array(shunned.prefix(VibeRules.shunned))
-      if let middle { sounds.insert(middle, at: min(1, sounds.count)) }
-      return Vibe(shunned: sounds)
+      if let old { shunned.insert(old, at: min(1, shunned.count)) }
+      return Vibe(shunned: shunned)
     }
-    var vibe = Vibe()
+    let left = getHold(settled: settled, skips: row)
+    let strength = songs.reduce(0) { $0 + $1.weight } * left
+    var vibe = Vibe(isFound: true, isNew: isNew, strength: strength / (1 + strength))
     if let last = played.last, last.how == .skipped, let vector = getVector(last.song) {
       vibe.shunned = [vector]
     }
-    if let middle, let hold {
-      add(middle, times: hold, to: &push)
-      vibe.strength = strength / (1 + strength)
+    var direction = [Double]()
+    for push in pushes { add(push.vector, times: push.weight, to: &direction) }
+    // never so little of the vibe that the skips outweigh it: that would be the opposite
+    if let middle = getMiddle(of: songs) {
+      add(middle, times: max(left, VibeRules.hold[1]), to: &direction)
     }
-    vibe.direction = push.isEmpty ? nil : push
+    vibe.direction = direction.isEmpty ? nil : direction
     return vibe
+  }
+
+  private static func getMiddle(of songs: [(weight: Double, vector: [Double]?)]) -> [Double]? {
+    var sum = [Double]()
+    for song in songs {
+      if let vector = song.vector { add(vector, times: song.weight, to: &sum) }
+    }
+    return getUnit(sum)
   }
 
   /// Nil if it says nothing about the vibe
@@ -445,7 +499,10 @@ private struct Choice {
       count *= 2
     }
     // everything left is close to one of the sounds: be less strict
-    if shunnedCount > 0 { return choose(from: pool, awayFrom: shunnedCount - 1) }
+    if shunnedCount > 0 {
+      let less = pool.prefix(fitCount).map { $0.distance }.filter { $0 < shunnedCount }.max()
+      return choose(from: pool, awayFrom: less ?? 0)
+    }
     // songs without a vector before their turn
     let all = sortByTurn(0 ..< pool.count)
     if let position = all.first(where: isAllowed) { return position }
@@ -457,7 +514,8 @@ private struct Choice {
   private func isCrowded(_ song: Candidate) -> Bool {
     let recent = before.suffix(VibeRules.artistWithin - 1)
     return song.artists.contains { artist in
-      recent.count { $0.artists.contains(artist) } >= VibeRules.artistMax
+      // a song that was restarted is there twice
+      Set(recent.filter { $0.artists.contains(artist) }.map { $0.id }).count >= VibeRules.artistMax
     }
   }
 

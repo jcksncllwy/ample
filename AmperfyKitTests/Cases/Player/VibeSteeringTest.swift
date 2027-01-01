@@ -169,6 +169,40 @@ final class VibeSteeringTest: XCTestCase {
     XCTAssertGreaterThanOrEqual(VibeRules.savedPlays, VibeRules.copyWithin)
   }
 
+  // MARK: Skips
+
+  func testHold_GrowsEvenlyWithTheSongsHeard() {
+    let first = (0 ... 7).map { VibeSteering.getHold(settled: $0, skips: 1) }
+    let second = (0 ... 7).map { VibeSteering.getHold(settled: $0, skips: 2) }
+    for (value, expected) in zip(first, [0.65, 0.65, 0.7125, 0.775, 0.8375, 0.9, 0.9, 0.9]) {
+      XCTAssertEqual(value, expected, accuracy: 1e-9)
+    }
+    for (value, expected) in zip(second, [0, 0, 0.1625, 0.325, 0.4875, 0.65, 0.65, 0.65]) {
+      XCTAssertEqual(value, expected, accuracy: 1e-9)
+    }
+    for settled in 0 ... 7 {
+      XCTAssertEqual(VibeSteering.getHold(settled: settled, skips: 0), 1)
+      XCTAssertEqual(VibeSteering.getHold(settled: settled, skips: 3), 0)
+    }
+  }
+
+  func testDiscovery_EndsWithASongThatSaysSomething() {
+    let sound = song("x", [1, 0])
+    func isFound(_ plays: [VibeSteering.Played]) -> Bool {
+      VibeSteering.getVibe(of: plays).isFound
+    }
+    XCTAssertFalse(isFound([]))
+    XCTAssertFalse(isFound([played(sound, .other), played(sound, .skipped)]))
+    for how in [VibeHow.finished, .liked, .chosen] {
+      XCTAssertTrue(isFound([played(sound, how)]))
+      XCTAssertFalse(isFound([played(song("y"), how)]), "without a sound")
+      XCTAssertTrue(isFound([played(sound, how), played(sound, .skipped)]))
+      XCTAssertFalse(
+        isFound([played(sound, how), played(sound, .skipped), played(sound, .skipped)])
+      )
+    }
+  }
+
   func testHeadOfTitle() {
     for title in ["Song", "SONG (Live)", "Song - 2011 Remaster", " Song [Mono] (x)"] {
       XCTAssertEqual(VibeSteering.getHead(of: title), "song", title)

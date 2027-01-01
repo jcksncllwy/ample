@@ -327,8 +327,16 @@ final class VibeListTest: VibeTestCase {
       )
       await waitForStart()
       var times = [Int]()
+      // both possible next songs, then the same question every second
+      var forecasts = [Int](), again = [Int]()
       for _ in 0 ..< 10 {
         listen(3)
+        for isFirst in [true, false] {
+          let begin = Date()
+          _ = musicPlayer.getSongsToPrepare()
+          let time = Int(Date().timeIntervalSince(begin) * 1_000_000)
+          if isFirst { forecasts.append(time / 1000) } else { again.append(time) }
+        }
         let begin = Date()
         reporter.current.map { vibe.didEnd($0, end: .next) }
         vibe.willPlayNext()
@@ -336,6 +344,7 @@ final class VibeListTest: VibeTestCase {
         await next()
       }
       print("VIBE skip, 500 of \(count * 3) songs queued: \(times) ms")
+      print("VIBE forecast: \(forecasts) ms, unchanged: \(again) µs")
     }
   }
 }

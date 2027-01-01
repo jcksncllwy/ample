@@ -271,8 +271,12 @@ public class AmperKit {
       queueHandler: queueHandler,
       getPlayableDownloaderCB: { accountInfo in
         self.getMeta(accountInfo).playableDownloadManager
-      }
+      },
+      isOnlineCB: isOnlineCB
     )
+    playerDownloadPreparationHandler?.getUndecidedCB = { [weak curPlayer] in
+      curPlayer?.getSongsToPrepare()
+    }
     curPlayer.addNotifier(notifier: playerDownloadPreparationHandler!)
 
     let facadeImpl = PlayerFacadeImpl(

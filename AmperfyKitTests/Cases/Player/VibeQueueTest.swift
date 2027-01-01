@@ -92,11 +92,14 @@ class VibeTestCase: ListeningPlayerTestCase {
   }
 
   /// Every group has its own direction
-  func load(_ songs: [Song], without unknown: Set<String> = []) async {
+  func load(
+    _ songs: [Song], without unknown: Set<String> = [],
+    directionCB: (String) -> Int = { Int($0.unicodeScalars.first!.value) % 3 }
+  ) async {
     let known = songs.map { $0.id }.filter { !unknown.contains($0) }.sorted()
     var bytes = Data()
     for id in known {
-      let direction = Int(id.unicodeScalars.first!.value) % 3
+      let direction = directionCB(id)
       for number in 0 ..< 18 {
         let noise = Int.random(in: -25 ... 25, using: &generator)
         bytes.append(UInt8(bitPattern: Int8(number % 3 == direction ? 70 + noise : noise)))
@@ -209,17 +212,15 @@ final class VibeQueueTest: VibeTestCase {
     XCTAssertNotEqual(currentGroup, "b")
   }
 
-  /// One skip is mild, two in a row leave the vibe
-  func testTwoSkipsInARow_LeaveTheVibe() async {
+  /// One skip is mild, two in a row leave a new vibe
+  func testTwoSkipsInARow_LeaveANewVibe() async {
     let songs = createGroups(["a", "b", "c"], 60)
     await load(songs)
     startShuffled(songs)
-    for _ in 0 ..< 3 {
-      while currentGroup != "b" { skip() }
-      finish()
-    }
+    while currentGroup != "b" { skip() }
+    finish()
     while currentGroup != "b" { end(.other, heard: 1); player.playNext(); didStart() }
-    print("VIBE three of b finished: \(currentGroup) | \(groups(upcoming.prefix(20)))")
+    print("VIBE one of b finished:   \(currentGroup) | \(groups(upcoming.prefix(20)))")
     skip()
     print("VIBE one skip:            \(currentGroup) | \(groups(upcoming.prefix(20)))")
     XCTAssertNotEqual(currentGroup, "b")

@@ -202,6 +202,27 @@ final class VibeSessionTest: XCTestCase {
     XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
   }
 
+  /// Build 10 knew neither discoveries nor "Previous"
+  func testSessionOfBuild10_IsRead() throws {
+    let text = """
+    {"plays":[{"id":"1","key":"k|a","artists":["x"],"title":"A","isChosen":false,
+    "statements":[{"id":"s","opinion":"liked"}],"end":"finished"},
+    {"id":"2","key":"k|b","artists":["y"],"title":"B","isChosen":true,"statements":[]}],
+    "olderCount":3,"turns":{"k|c":5},"moved":["k|d"],"isSteered":true}
+    """
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data(text.utf8).write(to: folder.appendingPathComponent("vibe-session.json"))
+    let store = VibeSessionStore(folder: folder)
+    XCTAssertEqual(store.session.plays.map { $0.how }, [.liked, .chosen])
+    XCTAssertEqual(store.session.plays.map { $0.steeringHow }, [.liked, .chosen])
+    XCTAssertEqual(store.session.playCount, 5)
+    XCTAssertEqual(store.session.getTurn(of: "k|c"), 5)
+    store.update { $0.startDiscovery() }
+    XCTAssertEqual(
+      VibeSessionStore(folder: folder).session.plays.map { $0.steeringHow }, [.other, .chosen]
+    )
+  }
+
   func testDamagedFile_IsANewSession() throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     try Data("{\"plays\":3}".utf8).write(to: folder.appendingPathComponent("vibe-session.json"))
